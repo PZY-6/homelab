@@ -1,0 +1,30 @@
+# Secrets and local environment variables
+.env
+.env.local
+.env.*.local
+*.key
+*.pem
+*.crt
+secrets/
+
+# Persistent container data, databases, and caches
+data/
+config/
+cache/
+model-cache/
+postgres/
+pgdata/
+backups/
+*.db
+*.sqlite
+*.sqlite3
+*.log
+
+# OS and IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# OpenCode local files
+.opencode/
