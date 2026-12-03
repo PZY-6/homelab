@@ -1,0 +1,19 @@
+# .pre-commit-config.yaml
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: check-yaml
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+      - id: check-added-large-files
+
+  # Custom local hooks for compose validation
+  - repo: local
+    hooks:
+      - id: docker-compose-check
+        name: Validate Docker Compose files
+        entry: bash -c 'for f in stacks/**/compose.yaml; do docker compose -f "$f" config --quiet; done'
+        language: system
+        files: ^stacks/.*/compose\.yaml$
+        pass_filenames: false
