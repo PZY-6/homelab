@@ -31,16 +31,50 @@ jobs:
             # Create /opt/stacks directory
             mkdir -p /opt/stacks/jellyfin /opt/stacks/navidrome
 
-            # Check if stacks are present
+            # Git clone the repo to /opt/stacks to pull the latest configs
+            if [ ! -d /opt/stacks/.git ]; then
+                echo "Cloning homelab repo to /opt/stacks..."
+                git clone --depth=1 https://github.com/PZY-6/homelab.git /opt/stacks/homelab-repo 2>&1 || \
+                git clone https://github.com/YOUR_USERNAME/homelab.git /opt/stacks/homelab-repo
+                # Create .env files if they don't exist (copy from .env.example or create templates)
+                for stack in jellyfin navidrome; do
+                    if [ ! -f "/opt/stacks/$stack/.env" ]; then
+                        if [ -f "/opt/stacks/$stack/.env.example" ]; then
+                            cp "/opt/stacks/$stack/.env.example" "/opt/stacks/$stack/.env"
+                        else
+                            echo "# $stack environment variables" > "/opt/stacks/$stack/.env"
+                        fi
+                    fi
+                done
+            else
+                echo "Git repo exists, pulling latest changes..."
+                cd /opt/stacks/homelab-repo
+                git fetch origin && git reset --hard origin/main
+                # Re-create .env files after pull
+                for stack in jellyfin navidrome; do
+                    if [ ! -f "/opt/stacks/$stack/.env" ]; then
+                        if [ -f "/opt/stacks/$stack/.env.example" ]; then
+                            cp "/opt/stacks/$stack/.env.example" "/opt/stacks/$stack/.env"
+                        else
+                            echo "# $stack environment variables" > "/opt/stacks/$stack/.env"
+                        fi
+                    fi
+                done
+            fi
+
+            # Copy stack files to the correct location
+            echo "Copying stack config files..."
+            cp -r /opt/stacks/homelab-repo/stacks/* /opt/stacks/
+
+            # Deploy stacks
             for stack in jellyfin navidrome; do
-                echo "Checking for $stack stack..."
+                echo "Deploying $stack..."
                 STACK_FILE="/opt/stacks/$stack/compose.yaml"
                 if [ -f "$STACK_FILE" ]; then
-                    echo "Running docker compose for $stack..."
                     docker compose -f "$STACK_FILE" config --quiet && \
                     docker compose -f "$STACK_FILE" up -d || echo "Failed to deploy $stack"
                 else
-                    echo "Stack file not found: $STACK_FILE (will be created by pulling repo)"
+                    echo "Stack file not found: $STACK_FILE"
                 fi
             done
 
