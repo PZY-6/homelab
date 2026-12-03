@@ -1,0 +1,18 @@
+services:
+  navidrome:
+    image: navidrome/navidrome:0.64.2
+    container_name: navidrome
+    user: "${PUID}:${PGID}"
+    ports:
+      - "4533:4533"
+    volumes:
+      - type: bind
+        source: ${MEDIA_PATH}/music
+        target: /music
+        read_only: true
+      - /opt/stacks/navidrome:/data
+    environment:
+      ND_MUSICFOLDER: /music
+      ND_DATAFOLDER: /data
+      ND_PORT: "4533"
+    restart: unless-stopped

@@ -5,6 +5,8 @@
 *.key
 *.pem
 *.crt
+.pre-commit-config.yaml
+.github/
 secrets/
 
 # Persistent container data, databases, and caches

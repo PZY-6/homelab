@@ -1,0 +1,48 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:base"
+  ],
+  "platform": "github",
+  "onboarding": false,
+  // Create PRs on working hours
+  "schedule": ["before 10am on Monday-Friday"],
+  // PR labels
+  "labels": [
+    "dependencies",
+    "containers",
+    "renovate"
+  ],
+  // Group similar updates together (e.g., major versions)
+  "lockFileMaintenance": {
+    "enabled": false,
+    "schedule": ["before 10am on first day of month"]
+  },
+  // Image policies
+  "docker-compose": {
+    "fileMatch": ["^stacks/.*/compose\\.yaml$"]
+  },
+  // Ignore version tags that don't make sense for homelab stability
+  "pinDigests": true,
+  "ignoreUnstable": true,
+  // Prevent automatic minor/patch updates for safety
+  "separateMinorPatch": true,
+  "allowedVersions": ([
+    // Jellyfin - auto-create updates only for major.minor versions
+    {
+      "matchPackageNames": ["jellyfin/jellyfin"],
+      "matchCurrentVersion": "/^\\d+\\.\\d+$/",
+      "rangeStrategy": "bump"
+    },
+    // Navidrome - avoid auto-updates; use explicit version management
+    {
+      "matchPackageNames": ["navidrome/navidrome"],
+      "matchCurrentVersion": "/^\\d+\\.\\d+\\.\\d+$/",
+      "rangeStrategy": "bump"
+    }
+  ]),
+
+  // Add timeout for faster PR creation during testing
+  "prConcurrentLimit": 20,
+  "prHourlyLimit": 0
+}

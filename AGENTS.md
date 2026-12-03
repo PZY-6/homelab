@@ -9,11 +9,16 @@
 
 ## Repository Conventions
 - Each service lives in `stacks/<service-name>/compose.yaml`.
-- Persistent container data on the server is stored in `/opt/appdata/<service-name>/`.
+- Persistent container data on the server is stored in `/opt/stacks/<service-name>/`.
 - Whenever an environment variable is added to a `compose.yaml`, always update the corresponding `.env.example` with placeholder values.
 
+## Remote Diagnostics (SSH)
+- You have access to the target Ubuntu VM via the SSH alias `ssh homelab`.
+- **Read-Only Policy:** Use `ssh homelab` strictly for diagnostics and inspection (e.g., `docker ps`, `docker logs`, `ls`, `cat`, `df -h`, `getent group video render`, checking `/mnt/` mounts or existing `/opt/stacks/` paths).
+**No Remote Mutations:** Never modify files, restart containers, create directories, or run `sudo` commands over SSH. All infrastructure changes must be made locally in this Git repository and deployed via Dockhand.
+
 ## Strict Rules for the Agent
-1. **No plaintext secrets:** Never write passwords, API keys, or tokens in `compose.yaml` or `.env.example` files. Always use the `${VARIABLE_NAME}` syntax.
+1. **No plaintext secrets:** Never write passwords, API keys, or tokens in `compose.yaml` or `.env.example` files. Always use the `${VARIABLE_NAME}` syntax for secrets and sensitive values. The `environment` attribute in `compose.yaml` is allowed for application configuration values (e.g., `ND_PORT`, `PUID`, `PGID`).
 2. **NFS and Database Protection:** Never suggest or execute destructive commands (`rm -rf`, `docker volume rm`) on `/mnt/` paths or database volumes.
 3. **Image Versions:** Always use `amd64`-compatible images and explicit version tags (avoid silent changes to PostgreSQL major versions).
 4. **Hardware Passthrough:** For media/AI apps8 always include `devices: ["/dev/dri:/dev/dri"]` and `group_add` with the `video` and `render` GIDs.

@@ -1,0 +1,21 @@
+services:
+  jellyfin:
+    image: jellyfin/jellyfin:12.4
+    container_name: jellyfin
+    user: "${PUID}:${PGID}"
+    ports:
+      - "8096:8096/tcp"
+      - "7359:7359/udp"
+    volumes:
+      - ./config:/config
+      - ./cache:/cache
+      - type: bind
+        source: ${MEDIA_PATH}
+        target: /media
+        read_only: true
+    group_add:
+      - "991"  # render GID
+      - "44"   # video GID
+    devices:
+      - /dev/dri:/dev/dri
+    restart: unless-stopped

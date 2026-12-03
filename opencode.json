@@ -10,7 +10,7 @@
       "git log*": "allow",
       "ls *": "allow",
       "cat *": "allow",
-      "rm -rf*": "deny",
+      "rm -rf*": "ask",
       "ssh *": "ask"
     }
   }
