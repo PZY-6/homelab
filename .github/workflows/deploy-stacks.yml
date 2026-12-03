@@ -14,33 +14,6 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Tailscale
-        uses: actions/cache@v4
-        id: tailscale-cache
-        with:
-          path: /var/lib/tailscale
-          key: tailscale-${{ runner.os }}-${{ hashFiles('**/tailscale-install.sh') }}
-          restore-keys: |
-            tailscale-${{ runner.os }}-
-
-      - name: Install Tailscale
-        if: steps.tailscale-cache.outputs.cache-hit != 'true'
-        run: |
-          echo "Installing Tailscale on GitHub Actions runner..."
-          curl -fsSL https://pkgs.tailscale.com/stable/ubuntu jammy/main.tailscale-keyring.gpg | sudo tee /etc/apt/keyrings tailscale-archive-keyring.gpg >/dev/null
-          curl -fsSL https://pkgs.tailscale.com/stable/ubuntu/jammy/tailscale.list | sudo tee /etc/apt/sources.list.d/tailscale.list
-          sudo apt-get update
-          sudo apt-get install -y tailscale
-
-      - name: Authenticate with Tailscale
-        run: |
-          sudo tailscale up --advertise-exit-node --accept-dns=false --authkey=${{ secrets.TAILSCALE_AUTH_KEY }} --hostname=github-runner
-
-      - name: Verify Tailscale connection
-        run: |
-          sudo tailscale status
-          echo "Tailscale is ready"
-
       - name: Deploy stacks to VM
         uses: appleboy/ssh-action@v1.0.3
         with:
@@ -55,18 +28,20 @@ jobs:
                 chmod +x /usr/local/bin/docker-compose
             fi
 
-            # Deploy stacks
+            # Create /opt/stacks directory
+            mkdir -p /opt/stacks/jellyfin /opt/stacks/navidrome
+
+            # Check if stacks are present
             for stack in jellyfin navidrome; do
-                echo "Deploying $stack..."
+                echo "Checking for $stack stack..."
                 STACK_FILE="/opt/stacks/$stack/compose.yaml"
                 if [ -f "$STACK_FILE" ]; then
+                    echo "Running docker compose for $stack..."
                     docker compose -f "$STACK_FILE" config --quiet && \
-                    docker compose -f "$STACK_FILE" up -d || echo "Failed or skipped $stack"
+                    docker compose -f "$STACK_FILE" up -d || echo "Failed to deploy $stack"
                 else
-                    echo "Stack file not found: $STACK_FILE"
+                    echo "Stack file not found: $STACK_FILE (will be created by pulling repo)"
                 fi
             done
 
             echo "Deployment complete"
-        env:
-          TAILSCALE_AUTH_KEY: ${{ secrets.TAILSCALE_AUTH_KEY }}
