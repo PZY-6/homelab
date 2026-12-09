@@ -51,6 +51,18 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
 
+      # TEMP: debug Tailscale OIDC 403 - shows the claims GitHub sends (no token printed)
+      - name: Show OIDC token claims
+        continue-on-error: true
+        env:
+          AUD: ${{ secrets.TS_AUDIENCE }}
+        run: |
+          token="$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$AUD" | jq -r .value)"
+          payload="$(cut -d. -f2 <<<"$token" | tr '_-' '/+')"
+          while [ $(( ${#payload} % 4 )) -ne 0 ]; do payload="${payload}="; done
+          base64 -d <<<"$payload" | jq '{iss, sub, aud, ref, repository, event_name}'
+
       - name: Connect to tailnet
         uses: tailscale/github-action@v4
         with:
