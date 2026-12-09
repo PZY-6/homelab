@@ -55,6 +55,17 @@ jobs:
           oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
           tags: tag:ci
 
+      - name: Check tailnet connectivity
+        run: |
+          tailscale status
+          echo "--- tailscale ping"
+          tailscale ping -c 3 --timeout 5s "$HOST" || echo "::warning::tailscale ping to VM failed (check HOME_LAB_HOST / ACL)"
+          echo "--- TCP 22"
+          if ! nc -zv -w 10 "$HOST" 22; then
+            echo "::error::Cannot reach $HOST:22 over the tailnet. Check that the Tailscale policy grants tag:ci -> VM tcp:22 and that HOME_LAB_HOST is the VM's Tailscale IP."
+            exit 1
+          fi
+
       - name: Configure SSH
         env:
           SSH_KEY: ${{ secrets.HOME_LAB_SSH_KEY }}
@@ -64,7 +75,7 @@ jobs:
           chmod 700 ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
           chmod 600 ~/.ssh/id_deploy
-          ssh-keyscan -T 15 "$HOST" >> ~/.ssh/known_hosts
+          ssh-keyscan -T 15 "$HOST" >> ~/.ssh/known_hosts || { echo "::error::ssh-keyscan failed for $HOST"; exit 1; }
           cat >> ~/.ssh/config <<EOF
           Host homelab
             HostName $HOST
