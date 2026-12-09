@@ -49,7 +49,7 @@ jobs:
         uses: actions/checkout@v5
 
       - name: Connect to tailnet
-        uses: tailscale/github-action@v3
+        uses: tailscale/github-action@v4
         with:
           oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
           oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
@@ -57,6 +57,12 @@ jobs:
 
       - name: Check tailnet connectivity
         run: |
+          state="$(tailscale status --json | jq -r .BackendState)"
+          echo "Tailscale backend state: $state"
+          if [ "$state" != "Running" ]; then
+            echo "::error::Runner is not logged in to Tailscale (state: $state). Check the TS_OAUTH_CLIENT_ID / TS_OAUTH_SECRET secrets and that the OAuth client has the auth_keys (write) scope with tag:ci selected."
+            exit 1
+          fi
           tailscale status
           echo "--- tailscale ping"
           tailscale ping -c 3 --timeout 5s "$HOST" || echo "::warning::tailscale ping to VM failed (check HOME_LAB_HOST / ACL)"
