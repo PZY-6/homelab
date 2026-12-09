@@ -69,7 +69,7 @@ jobs:
           fi
           tailscale status
           echo "--- tailscale ping"
-          tailscale ping -c 3 --timeout 5s "$HOST" || echo "::warning::tailscale ping to VM failed (check HOME_LAB_HOST / ACL)"
+          tailscale ping --until-direct=false -c 3 --timeout 5s "$HOST" || echo "::warning::tailscale ping to VM got no reply (check HOME_LAB_HOST / ACL)"
           echo "--- TCP 22"
           if ! nc -zv -w 10 "$HOST" 22; then
             echo "::error::Cannot reach $HOST:22 over the tailnet. Check that the Tailscale policy grants tag:ci -> VM tcp:22 and that HOME_LAB_HOST is the VM's Tailscale IP."
