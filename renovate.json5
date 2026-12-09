@@ -1,48 +1,35 @@
 {
-  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": [
-    "config:base"
-  ],
-  "platform": "github",
-  "onboarding": false,
-  // Create PRs on working hours
-  "schedule": ["before 10am on Monday-Friday"],
-  // PR labels
-  "labels": [
-    "dependencies",
-    "containers",
-    "renovate"
-  ],
-  // Group similar updates together (e.g., major versions)
-  "lockFileMaintenance": {
-    "enabled": false,
-    "schedule": ["before 10am on first day of month"]
-  },
-  // Image policies
-  "docker-compose": {
-    "fileMatch": ["^stacks/.*/compose\\.yaml$"]
-  },
-  // Ignore version tags that don't make sense for homelab stability
-  "pinDigests": true,
-  "ignoreUnstable": true,
-  // Prevent automatic minor/patch updates for safety
-  "separateMinorPatch": true,
-  "allowedVersions": ([
-    // Jellyfin - auto-create updates only for major.minor versions
-    {
-      "matchPackageNames": ["jellyfin/jellyfin"],
-      "matchCurrentVersion": "/^\\d+\\.\\d+$/",
-      "rangeStrategy": "bump"
-    },
-    // Navidrome - avoid auto-updates; use explicit version management
-    {
-      "matchPackageNames": ["navidrome/navidrome"],
-      "matchCurrentVersion": "/^\\d+\\.\\d+\\.\\d+$/",
-      "rangeStrategy": "bump"
-    }
-  ]),
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  extends: ["config:recommended"],
 
-  // Add timeout for faster PR creation during testing
-  "prConcurrentLimit": 20,
-  "prHourlyLimit": 0
+  // Open PRs during working hours only
+  timezone: "Europe/Rome",
+  schedule: ["before 10am every weekday"],
+  labels: ["dependencies", "renovate"],
+
+  // Pin images and actions to immutable digests (tag@sha256:...)
+  pinDigests: true,
+  separateMinorPatch: true,
+  prConcurrentLimit: 10,
+  prHourlyLimit: 0,
+
+  packageRules: [
+    {
+      description: "Container images in stacks/*/compose.yaml",
+      matchManagers: ["docker-compose"],
+      addLabels: ["containers"],
+    },
+    {
+      description: "Major image upgrades (e.g. database majors) need manual approval on the Dependency Dashboard",
+      matchDatasources: ["docker"],
+      matchUpdateTypes: ["major"],
+      dependencyDashboardApproval: true,
+    },
+    {
+      description: "Group GitHub Actions updates into a single PR",
+      matchManagers: ["github-actions"],
+      groupName: "GitHub Actions",
+      addLabels: ["ci"],
+    },
+  ],
 }

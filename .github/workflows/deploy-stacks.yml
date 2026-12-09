@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Validate compose files
         run: |
@@ -46,7 +46,7 @@ jobs:
       USER: ${{ secrets.HOME_LAB_USERNAME }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Connect to tailnet
         uses: tailscale/github-action@v3
