@@ -7,7 +7,7 @@ GitOps-managed homelab: pushing to `main` validates and deploys Docker Compose s
 ```
 GitHub (main) ──push──▶ GitHub Actions
                           │ 1. validate: docker compose config
-                          │ 2. join tailnet (ephemeral node, tag:ci)
+                          │ 2. join tailnet via OIDC (ephemeral node, tag:ci)
                           │ 3. rsync stacks/ ──▶ /opt/stacks/
                           │ 4. ssh: docker compose up -d
                           ▼
@@ -28,7 +28,7 @@ Proxmox VE (Asus Chromebox 4)
 
 | Secret | Purpose |
 |---|---|
-| `TS_OAUTH_CLIENT_ID` / `TS_OAUTH_SECRET` | Tailscale OAuth client (scope `auth_keys`, tag `tag:ci`) |
+| `TS_OAUTH_CLIENT_ID` / `TS_AUDIENCE` | Tailscale OIDC trust credential (workload identity federation, scope `auth_keys`, tag `tag:ci`); no Tailscale secret is stored in GitHub |
 | `HOME_LAB_HOST` | Tailscale IP or MagicDNS name of the VM |
 | `HOME_LAB_USERNAME` | Deploy user on the VM |
 | `HOME_LAB_SSH_KEY` | Private key whose public half is in the user's `authorized_keys` |

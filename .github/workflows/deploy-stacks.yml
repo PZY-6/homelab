@@ -41,6 +41,9 @@ jobs:
   deploy:
     needs: validate
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write  # GitHub OIDC token for Tailscale workload identity federation
     env:
       HOST: ${{ secrets.HOME_LAB_HOST }}
       USER: ${{ secrets.HOME_LAB_USERNAME }}
@@ -51,8 +54,9 @@ jobs:
       - name: Connect to tailnet
         uses: tailscale/github-action@v4
         with:
+          # Workload identity federation: no long-lived Tailscale secret stored in GitHub
           oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
-          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          audience: ${{ secrets.TS_AUDIENCE }}
           tags: tag:ci
 
       - name: Check tailnet connectivity
@@ -60,7 +64,7 @@ jobs:
           state="$(tailscale status --json | jq -r .BackendState)"
           echo "Tailscale backend state: $state"
           if [ "$state" != "Running" ]; then
-            echo "::error::Runner is not logged in to Tailscale (state: $state). Check the TS_OAUTH_CLIENT_ID / TS_OAUTH_SECRET secrets and that the OAuth client has the auth_keys (write) scope with tag:ci selected."
+            echo "::error::Runner is not logged in to Tailscale (state: $state). Check the TS_OAUTH_CLIENT_ID / TS_AUDIENCE secrets and that the Tailscale OIDC credential's subject matches this repo/branch and has Auth Keys (write) with tag:ci."
             exit 1
           fi
           tailscale status
