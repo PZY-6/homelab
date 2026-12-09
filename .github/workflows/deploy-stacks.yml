@@ -4,78 +4,103 @@ on:
   push:
     branches:
       - main
+    paths:
+      - "stacks/**"
+      - ".github/workflows/deploy-stacks.yml"
   workflow_dispatch:
 
-jobs:
-  deploy:
-    runs-on: ubuntu-latest
+permissions:
+  contents: read
 
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Deploy stacks to VM
-        uses: appleboy/ssh-action@v1.0.3
+      - name: Validate compose files
+        run: |
+          set -euo pipefail
+          for dir in stacks/*/; do
+            stack="$(basename "$dir")"
+            [ -f "$dir/compose.yaml" ] || continue
+            echo "::group::$stack"
+            if [ -f "$dir/.env.example" ]; then
+              cp "$dir/.env.example" "$dir/.env"
+            fi
+            docker compose -f "$dir/compose.yaml" config --quiet
+            echo "$stack: OK"
+            echo "::endgroup::"
+          done
+
+  deploy:
+    needs: validate
+    runs-on: ubuntu-latest
+    env:
+      HOST: ${{ secrets.HOME_LAB_HOST }}
+      USER: ${{ secrets.HOME_LAB_USERNAME }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Connect to tailnet
+        uses: tailscale/github-action@v3
         with:
-          host: ${{ secrets.HOME_LAB_HOST }}
-          username: ${{ secrets.HOME_LAB_USERNAME }}
-          key: ${{ secrets.HOME_LAB_SSH_KEY }}
-          script: |
-            # Ensure docker compose is installed
-            if ! command -v docker-compose &> /dev/null; then
-                echo "Installing docker compose CLI..."
-                curl -SL https://github.com/docker/compose/releases/latest/download/docker-compose-docker-linux-amd64 -o /usr/local/bin/docker-compose
-                chmod +x /usr/local/bin/docker-compose
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+
+      - name: Configure SSH
+        env:
+          SSH_KEY: ${{ secrets.HOME_LAB_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -T 15 "$HOST" >> ~/.ssh/known_hosts
+          cat >> ~/.ssh/config <<EOF
+          Host homelab
+            HostName $HOST
+            User $USER
+            IdentityFile ~/.ssh/id_deploy
+            IdentitiesOnly yes
+          EOF
+          ssh homelab 'echo "Connected to $(hostname)"'
+
+      - name: Sync stack files
+        run: |
+          rsync -rlptv --exclude='.env' stacks/ homelab:/opt/stacks/
+
+      - name: Deploy stacks
+        run: |
+          # Only deploy stacks tracked in this repo (Dockge etc. are left alone)
+          stacks="$(for d in stacks/*/; do if [ -f "$d/compose.yaml" ]; then basename "$d"; fi; done | xargs)"
+          echo "Stacks: $stacks"
+          ssh homelab "bash -s -- $stacks" <<'EOF'
+          set -euo pipefail
+          failed=0
+          for stack in "$@"; do
+            dir="/opt/stacks/$stack"
+            echo "==> Deploying $stack"
+            if [ ! -f "$dir/.env" ] && [ -f "$dir/.env.example" ]; then
+              echo "    creating .env from .env.example"
+              cp "$dir/.env.example" "$dir/.env"
             fi
-
-            # Create /opt/stacks directory
-            mkdir -p /opt/stacks/jellyfin /opt/stacks/navidrome
-
-            # Git clone the repo to /opt/stacks to pull the latest configs
-            if [ ! -d /opt/stacks/.git ]; then
-                echo "Cloning homelab repo to /opt/stacks..."
-                git clone --depth=1 https://github.com/PZY-6/homelab.git /opt/stacks/homelab-repo 2>&1 || \
-                git clone https://github.com/YOUR_USERNAME/homelab.git /opt/stacks/homelab-repo
-                # Create .env files if they don't exist (copy from .env.example or create templates)
-                for stack in jellyfin navidrome; do
-                    if [ ! -f "/opt/stacks/$stack/.env" ]; then
-                        if [ -f "/opt/stacks/$stack/.env.example" ]; then
-                            cp "/opt/stacks/$stack/.env.example" "/opt/stacks/$stack/.env"
-                        else
-                            echo "# $stack environment variables" > "/opt/stacks/$stack/.env"
-                        fi
-                    fi
-                done
+            if docker compose -f "$dir/compose.yaml" config --quiet \
+              && docker compose -f "$dir/compose.yaml" up -d --remove-orphans; then
+              echo "    $stack deployed"
             else
-                echo "Git repo exists, pulling latest changes..."
-                cd /opt/stacks/homelab-repo
-                git fetch origin && git reset --hard origin/main
-                # Re-create .env files after pull
-                for stack in jellyfin navidrome; do
-                    if [ ! -f "/opt/stacks/$stack/.env" ]; then
-                        if [ -f "/opt/stacks/$stack/.env.example" ]; then
-                            cp "/opt/stacks/$stack/.env.example" "/opt/stacks/$stack/.env"
-                        else
-                            echo "# $stack environment variables" > "/opt/stacks/$stack/.env"
-                        fi
-                    fi
-                done
+              echo "::error::Failed to deploy $stack"
+              failed=1
             fi
-
-            # Copy stack files to the correct location
-            echo "Copying stack config files..."
-            cp -r /opt/stacks/homelab-repo/stacks/* /opt/stacks/
-
-            # Deploy stacks
-            for stack in jellyfin navidrome; do
-                echo "Deploying $stack..."
-                STACK_FILE="/opt/stacks/$stack/compose.yaml"
-                if [ -f "$STACK_FILE" ]; then
-                    docker compose -f "$STACK_FILE" config --quiet && \
-                    docker compose -f "$STACK_FILE" up -d || echo "Failed to deploy $stack"
-                else
-                    echo "Stack file not found: $STACK_FILE"
-                fi
-            done
-
-            echo "Deployment complete"
+          done
+          docker ps --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}'
+          exit "$failed"
+          EOF

@@ -2,7 +2,7 @@
 
 ## Architecture
 - **Host:** Asus Chromebox 4 (`amd64` architecture) running Proxmox VE.
-- **Docker Host:** Ubuntu VM (4 vCPU / 50GB disk) with stacks managed via Dockhand.
+- **Docker Host:** Ubuntu VM (4 vCPU / 50GB disk) with stacks deployed by GitHub Actions over Tailscale (GitOps). Dockge (`/opt/stacks`) is used for viewing and ad-hoc management only; manual edits there are overwritten on the next deploy.
 - **Hardware Acceleration:** Intel QuickSync (QSV) via PCIe Passthrough (`/dev/dri`).
   - Hardware group GIDs on the VM: `video` (44), `render` (991).
 - **Media Storage:** TrueNAS SCALE mounted via NFS on the VM (e.g., `/mnt/data/*`).
@@ -15,7 +15,7 @@
 ## Remote Diagnostics (SSH)
 - You have access to the target Ubuntu VM via the SSH alias `ssh homelab`.
 - **Read-Only Policy:** Use `ssh homelab` strictly for diagnostics and inspection (e.g., `docker ps`, `docker logs`, `ls`, `cat`, `df -h`, `getent group video render`, checking `/mnt/` mounts or existing `/opt/stacks/` paths).
-**No Remote Mutations:** Never modify files, restart containers, create directories, or run `sudo` commands over SSH. All infrastructure changes must be made locally in this Git repository and deployed via Dockhand.
+**No Remote Mutations:** Never modify files, restart containers, create directories, or run `sudo` commands over SSH. All infrastructure changes must be made locally in this Git repository and deployed via the GitHub Actions workflow (`.github/workflows/deploy-stacks.yml`).
 
 ## Strict Rules for the Agent
 1. **No plaintext secrets:** Never write passwords, API keys, or tokens in `compose.yaml` or `.env.example` files. Always use the `${VARIABLE_NAME}` syntax for secrets and sensitive values. The `environment` attribute in `compose.yaml` is allowed for application configuration values (e.g., `ND_PORT`, `PUID`, `PGID`).
