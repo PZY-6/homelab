@@ -7,13 +7,20 @@ on:
     paths:
       - "stacks/**"
       - ".github/workflows/deploy-stacks.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "stacks/**"
+      - ".github/workflows/deploy-stacks.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: deploy
+  # PR checks run independently; pushes to main queue one deploy at a time
+  group: deploy-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
   cancel-in-progress: false
 
 jobs:
@@ -40,6 +47,8 @@ jobs:
 
   deploy:
     needs: validate
+    # Never deploy from PRs (also keeps the Tailscale OIDC subject = refs/heads/main)
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: read

@@ -26,6 +26,12 @@
       dependencyDashboardApproval: true,
     },
     {
+      description: "Pinning to digests/SHAs changes no versions: automerge once the PR check is green",
+      matchUpdateTypes: ["pin", "pinDigest", "digest"],
+      automerge: true,
+      automergeType: "pr",
+    },
+    {
       description: "Group GitHub Actions updates into a single PR",
       matchManagers: ["github-actions"],
       groupName: "GitHub Actions",
