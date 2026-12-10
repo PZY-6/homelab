@@ -1,4 +1,4 @@
-# homelab
+# Homelab
 
 GitOps-managed homelab. Every change goes through Git: pull requests are validated, and merging to `main` deploys Docker Compose stacks to a Proxmox-hosted Ubuntu VM over a private Tailscale network. The VM is never exposed to the internet.
 
