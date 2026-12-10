@@ -9,6 +9,8 @@
 
   // Pin images and actions to immutable digests (tag@sha256:...)
   pinDigests: true,
+  // Commit via the GitHub API so commits are Verified (main ruleset requires signed commits)
+  platformCommit: "enabled",
   separateMinorPatch: true,
   prConcurrentLimit: 10,
   prHourlyLimit: 0,
