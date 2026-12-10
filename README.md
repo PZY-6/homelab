@@ -1,13 +1,16 @@
 # homelab
 
-GitOps-managed homelab: pushing to `main` validates and deploys Docker Compose stacks to a Proxmox-hosted Ubuntu VM over a private Tailscale network.
+GitOps-managed homelab. Every change goes through Git: pull requests are validated, and merging to `main` deploys Docker Compose stacks to a Proxmox-hosted Ubuntu VM over a private Tailscale network. The VM is never exposed to the internet.
 
 ## Architecture
 
 ```
-GitHub (main) ──push──▶ GitHub Actions
+Renovate / me ──PR──▶ GitHub Actions: validate (required check)
+                          │ merge to main
+                          ▼
+                     GitHub Actions: deploy
                           │ 1. validate: docker compose config
-                          │ 2. join tailnet via OIDC (ephemeral node, tag:ci)
+                          │ 2. join tailnet via GitHub OIDC (ephemeral node, tag:ci)
                           │ 3. rsync stacks/ ──▶ /opt/stacks/
                           │ 4. ssh: docker compose up -d
                           ▼
@@ -18,28 +21,74 @@ Proxmox VE (Asus Chromebox 4)
      └─ /mnt/data  ◀── NFS ── TrueNAS SCALE
 ```
 
-- **Stacks:** `stacks/<service>/compose.yaml`, deployed to `/opt/stacks/<service>/` on the VM.
-- **Secrets:** `.env` files live only on the VM (gitignored); `.env.example` documents each variable.
-- **Validation:** pre-commit hooks (YAML lint, whitespace, `docker compose config`) locally and in CI.
-- **Updates:** Renovate opens PRs for pinned image tags (`renovate.json5`).
-- **Network:** the VM is not exposed to the internet; CI reaches it through a short-lived, tag-scoped Tailscale node.
+- **Stacks:** `stacks/<service>/compose.yaml` is deployed to `/opt/stacks/<service>/` on the VM.
+- **Secrets:** `.env` files live only on the VM (gitignored). `.env.example` documents each variable.
+- **Dockge:** a UI for viewing stacks and occasional manual actions. Git is the source of truth, so manual edits are overwritten on the next deploy.
 
-## CI secrets
+## How changes flow
+
+1. A change arrives as a PR, either from Renovate or written by hand.
+2. `validate` runs `docker compose config` on every stack. It is a required check on `main`.
+3. Merging to `main` triggers `deploy`, but only when `stacks/**` or the workflow changes.
+4. Rollback is `git revert <commit>`, which redeploys the previous version. Apps that migrate their database on upgrade (e.g. Navidrome) also need a database backup taken before the merge.
+
+## Dependency updates (Renovate)
+
+- Images are pinned to `tag@sha256:digest` and actions to commit SHAs, so nothing changes silently.
+- PRs that only pin or refresh a digest merge automatically once `validate` passes.
+- Version bumps are reviewed by hand: read the release notes, then merge.
+- Major image upgrades (e.g. database majors) need approval on the Dependency Dashboard issue.
+- Renovate commits through the GitHub API, so its commits show as Verified.
+
+## Repository protection
+
+- The `main` ruleset blocks force pushes and deletion, requires `validate` and requires signed commits. Repository admins can bypass it.
+- PRs never deploy. PRs from forks get no secrets and no OIDC token.
+- Workflows have read-only `contents` permission. Only the deploy job may request an OIDC token.
+
+## Configuration
+
+**Repository variables** (not sensitive; access is enforced by the Tailscale credential's Subject):
+
+| Variable | Purpose |
+|---|---|
+| `TS_OIDC_CLIENT_ID` | Client ID of the Tailscale OIDC trust credential |
+| `TS_OIDC_AUDIENCE` | Audience of that credential |
+
+**Repository secrets** (masked in the public Actions logs):
 
 | Secret | Purpose |
 |---|---|
-| `TS_OAUTH_CLIENT_ID` / `TS_AUDIENCE` | Tailscale OIDC trust credential (workload identity federation, scope `auth_keys`, tag `tag:ci`); no Tailscale secret is stored in GitHub |
-| `HOME_LAB_HOST` | Tailscale IP or MagicDNS name of the VM |
+| `HOME_LAB_HOST` | Tailscale IP of the VM |
 | `HOME_LAB_USERNAME` | Deploy user on the VM |
 | `HOME_LAB_SSH_KEY` | Private key whose public half is in the user's `authorized_keys` |
 
-## Tailscale policy
+## Tailscale
+
+**Policy.** CI runners can only reach SSH on the Docker VM:
 
 ```jsonc
 {
   "tagOwners": { "tag:ci": ["autogroup:admin"] },
+  "hosts":     { "docker-host": "<vm-tailscale-ip>" },
   "grants": [
-    { "src": ["tag:ci"], "dst": ["<vm-tailscale-ip>"], "ip": ["tcp:22"] }
+    { "src": ["autogroup:member"], "dst": ["*"],           "ip": ["*"] },
+    { "src": ["tag:ci"],           "dst": ["docker-host"], "ip": ["tcp:22"] }
   ]
 }
 ```
+
+**OIDC trust credential.** In the admin console, go to Settings → Trust credentials → Credential → OpenID Connect and set:
+
+- Issuer: GitHub Actions
+- Scope: Auth Keys → Write, with tag `tag:ci`
+- Subject: `repo:<owner>@<owner-id>/<repo>@<repo-id>:ref:refs/heads/main`
+
+GitHub's `sub` claim includes the numeric owner and repo IDs. The plain form `repo:<owner>/<repo>:ref:refs/heads/main` is rejected with a 403 during token exchange.
+
+## Adding a stack
+
+1. Create `stacks/<name>/compose.yaml`. Use an explicit image tag and `${VARIABLE}` syntax for any secret values.
+2. Add `stacks/<name>/.env.example` with placeholder values.
+3. If the stack needs real values, create `/opt/stacks/<name>/.env` on the VM. Otherwise the first deploy copies it from `.env.example`.
+4. Open a PR. Once `validate` passes, merge to deploy.

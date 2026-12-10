@@ -6,6 +6,7 @@
 - **Hardware Acceleration:** Intel QuickSync (QSV) via PCIe Passthrough (`/dev/dri`).
   - Hardware group GIDs on the VM: `video` (44), `render` (991).
 - **Media Storage:** TrueNAS SCALE mounted via NFS on the VM (e.g., `/mnt/data/*`).
+- **CI/CD:** GitHub Actions joins the tailnet via Tailscale OIDC (repo variables `TS_OIDC_CLIENT_ID` / `TS_OIDC_AUDIENCE`); Renovate manages image/action updates; `validate` is a required check on `main`.
 
 ## Repository Conventions
 - Each service lives in `stacks/<service-name>/compose.yaml`.

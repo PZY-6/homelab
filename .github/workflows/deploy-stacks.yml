@@ -62,8 +62,8 @@ jobs:
         uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4
         with:
           # Workload identity federation: no long-lived Tailscale secret stored in GitHub
-          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
-          audience: ${{ secrets.TS_AUDIENCE }}
+          oauth-client-id: ${{ vars.TS_OIDC_CLIENT_ID }}
+          audience: ${{ vars.TS_OIDC_AUDIENCE }}
           tags: tag:ci
 
       - name: Check tailnet connectivity
@@ -71,7 +71,7 @@ jobs:
           state="$(tailscale status --json | jq -r .BackendState)"
           echo "Tailscale backend state: $state"
           if [ "$state" != "Running" ]; then
-            echo "::error::Runner is not logged in to Tailscale (state: $state). Check the TS_OAUTH_CLIENT_ID / TS_AUDIENCE secrets and that the Tailscale OIDC credential's subject matches this repo/branch and has Auth Keys (write) with tag:ci."
+            echo "::error::Runner is not logged in to Tailscale (state: $state). Check the TS_OIDC_CLIENT_ID / TS_OIDC_AUDIENCE repo variables and that the Tailscale OIDC credential's subject matches this repo/branch and has Auth Keys (write) with tag:ci."
             exit 1
           fi
           # Only show this runner (logs are public; never list other tailnet devices)
