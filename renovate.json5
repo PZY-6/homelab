@@ -34,6 +34,16 @@
       automergeType: "pr",
     },
     {
+      description: "Immich server and machine-learning must always run the same version",
+      matchPackageNames: ["ghcr.io/immich-app/immich-server", "ghcr.io/immich-app/immich-machine-learning"],
+      groupName: "immich",
+    },
+    {
+      description: "Database images change only by hand, with a dump + restore plan (no silent Postgres changes)",
+      matchPackageNames: ["ghcr.io/immich-app/postgres"],
+      enabled: false,
+    },
+    {
       description: "Group GitHub Actions updates into a single PR",
       matchManagers: ["github-actions"],
       groupName: "GitHub Actions",

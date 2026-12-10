@@ -18,11 +18,13 @@ Proxmox VE (Asus Chromebox 4)
  └─ Ubuntu VM "docker-host" (Docker, Dockge UI)
      ├─ jellyfin   (Intel QuickSync via /dev/dri)
      ├─ navidrome
-     └─ /mnt/data  ◀── NFS ── TrueNAS SCALE
+     ├─ immich     (QuickSync + OpenVINO; Postgres 18 on local disk)
+     └─ /mnt/data  ◀── NFS ── TrueNAS SCALE (media + photo library)
 ```
 
 - **Stacks:** `stacks/<service>/compose.yaml` is deployed to `/opt/stacks/<service>/` on the VM.
 - **Secrets:** `.env` files live only on the VM (gitignored). `.env.example` documents each variable.
+- **Data placement:** media and photo libraries live on TrueNAS (NFS). Databases stay on the VM's local disk, because Postgres on NFS is unsafe.
 - **Dockge:** a UI for viewing stacks and occasional manual actions. Git is the source of truth, so manual edits are overwritten on the next deploy.
 
 ## How changes flow
@@ -37,7 +39,9 @@ Proxmox VE (Asus Chromebox 4)
 - Images are pinned to `tag@sha256:digest` and actions to commit SHAs, so nothing changes silently.
 - PRs that only pin or refresh a digest merge automatically once `validate` passes.
 - Version bumps are reviewed by hand: read the release notes, then merge.
-- Major image upgrades (e.g. database majors) need approval on the Dependency Dashboard issue.
+- Major image upgrades need approval on the Dependency Dashboard issue.
+- Database images (e.g. Immich's Postgres) are never updated by Renovate. They change only by hand, with a dump and restore.
+- Immich server and machine-learning images are updated together in one PR.
 - Renovate commits through the GitHub API, so its commits show as Verified.
 
 ## Repository protection
@@ -90,5 +94,5 @@ GitHub's `sub` claim includes the numeric owner and repo IDs. The plain form `re
 
 1. Create `stacks/<name>/compose.yaml`. Use an explicit image tag and `${VARIABLE}` syntax for any secret values.
 2. Add `stacks/<name>/.env.example` with placeholder values.
-3. If the stack needs real values, create `/opt/stacks/<name>/.env` on the VM. Otherwise the first deploy copies it from `.env.example`.
+3. If the stack needs real values, create `/opt/stacks/<name>/.env` on the VM. Otherwise the first deploy copies it from `.env.example`. Mark placeholder secrets as `change-me`: the deploy refuses to copy an example file containing it.
 4. Open a PR. Once `validate` passes, merge to deploy.

@@ -119,6 +119,12 @@ jobs:
             dir="/opt/stacks/$stack"
             echo "==> Deploying $stack"
             if [ ! -f "$dir/.env" ] && [ -f "$dir/.env.example" ]; then
+              # Never deploy placeholder secrets (e.g. a DB that would initialise with "change-me")
+              if grep -q 'change-me' "$dir/.env.example"; then
+                echo "::error::$stack has no .env and its .env.example contains placeholder secrets. Create $dir/.env on the VM first."
+                failed=1
+                continue
+              fi
               echo "    creating .env from .env.example"
               cp "$dir/.env.example" "$dir/.env"
             fi
