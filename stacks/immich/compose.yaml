@@ -1,6 +1,6 @@
 name: immich
 
-# Based on the official Immich v3.2.4 docker-compose.yml.
+# Based on the official Immich v3.4.1 docker-compose.yml.
 # Differences from upstream:
 #   - Postgres 18 + VectorChord 1.1.1 + pgvector 0.8.5 to match the migrated
 #     TrueNAS database (dumps are pg18; the upstream image is pg14).
@@ -11,7 +11,7 @@ name: immich
 services:
   immich-server:
     container_name: immich_server
-    image: ghcr.io/immich-app/immich-server:v3.2.4
+    image: ghcr.io/immich-app/immich-server:v3.4.1
     volumes:
       - ${UPLOAD_LOCATION}:/data
       - /etc/localtime:/etc/localtime:ro
@@ -33,11 +33,14 @@ services:
 
   immich-machine-learning:
     container_name: immich_machine_learning
-    image: ghcr.io/immich-app/immich-machine-learning:v3.2.4-openvino
+    image: ghcr.io/immich-app/immich-machine-learning:v3.4.1-openvino
     volumes:
       - ./model-cache:/cache
     env_file:
       - .env
+    environment:
+      # Optimized model exports (v3.3.0+): numerically equivalent, no job re-runs needed
+      MACHINE_LEARNING_MODEL_REVISION: v2
     devices:
       - /dev/dri:/dev/dri
     group_add:
@@ -49,7 +52,7 @@ services:
 
   redis:
     container_name: immich_redis
-    image: docker.io/valkey/valkey:9@sha256:70739f85ad2ee01a726a965584a0f94895f01b0c60b3cc8b0aeef11eaa6888cf
+    image: docker.io/valkey/valkey:9@sha256:418652cfb58ef879d4978c33553735d7147016032d5aefaa14c828e611eb9dfd
     healthcheck:
       test: redis-cli ping | grep -q PONG || exit 1
     restart: unless-stopped
