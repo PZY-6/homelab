@@ -28,7 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
       - name: Validate compose files
         run: |
@@ -58,10 +58,10 @@ jobs:
       USER: ${{ secrets.HOME_LAB_USERNAME }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
       - name: Connect to tailnet
-        uses: tailscale/github-action@v4
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4
         with:
           # Workload identity federation: no long-lived Tailscale secret stored in GitHub
           oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
