@@ -19,12 +19,15 @@ Proxmox VE (Asus Chromebox 4)
      ├─ jellyfin   (Intel QuickSync via /dev/dri)
      ├─ navidrome
      ├─ immich     (QuickSync + OpenVINO; Postgres 18 on local disk)
+     ├─ arr        (Prowlarr, Sonarr, Radarr, Lidarr, qBittorrent, slskd, FlareSolverr, Seerr)
+     ├─ metube
      └─ /mnt/data  ◀── NFS ── TrueNAS SCALE (media + photo library)
 ```
 
 - **Stacks:** `stacks/<service>/compose.yaml` is deployed to `/opt/stacks/<service>/` on the VM.
 - **Secrets:** `.env` files live only on the VM (gitignored). `.env.example` documents each variable.
-- **Data placement:** media and photo libraries live on TrueNAS (NFS). Databases stay on the VM's local disk, because Postgres on NFS is unsafe.
+- **Data placement:** media, downloads and photo libraries live on TrueNAS (NFS). Databases (Postgres, and the arr apps' SQLite) stay on the VM's local disk, because databases on NFS are unsafe.
+- **Permissions:** apps that write to NFS run as uid/gid `568` (TrueNAS `apps`), the owner of the existing media.
 - **Dockge:** a UI for viewing stacks and occasional manual actions. Git is the source of truth, so manual edits are overwritten on the next deploy.
 
 ## How changes flow

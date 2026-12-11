@@ -44,6 +44,11 @@
       enabled: false,
     },
     {
+      description: "arr cutover images (home-operations, same versions as TrueNAS) are replaced by linuxserver images in a planned follow-up; don't update them meanwhile",
+      matchPackageNames: ["ghcr.io/home-operations/**"],
+      enabled: false,
+    },
+    {
       description: "Group GitHub Actions updates into a single PR",
       matchManagers: ["github-actions"],
       groupName: "GitHub Actions",
