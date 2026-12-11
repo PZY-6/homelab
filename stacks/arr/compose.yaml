@@ -1,0 +1,132 @@
+name: arr
+
+# Media automation stack migrated from TrueNAS SCALE.
+# Cutover phase: same images (home-operations) and versions as TrueNAS, and the
+# same container paths, so the restored databases work without path edits.
+# Planned next step: switch to the latest linuxserver.io images.
+#
+# - Configs and SQLite databases live on local disk (/opt/stacks/arr/<app>), never NFS.
+# - Everything runs as 568:568 (TrueNAS "apps"), the owner of the media on NFS.
+# - Services reach each other by name on this stack's network,
+#   e.g. http://qbittorrent:8080, http://slskd:5030, http://flaresolverr:8191.
+
+x-common: &common
+  user: "568:568"
+  restart: unless-stopped
+  environment:
+    TZ: ${TZ}
+
+services:
+  prowlarr:
+    <<: *common
+    container_name: prowlarr
+    image: ghcr.io/home-operations/prowlarr:2.6.3.5592
+    volumes:
+      - ./prowlarr:/config
+    ports:
+      - "9696:9696"
+
+  sonarr:
+    <<: *common
+    container_name: sonarr
+    image: ghcr.io/home-operations/sonarr:4.0.19.3009
+    volumes:
+      - ./sonarr:/config
+      - ${DATA_PATH}/downloads/shows:/downloads
+      - ${DATA_PATH}/media/shows:/tv
+    ports:
+      - "8989:8989"
+
+  radarr:
+    <<: *common
+    container_name: radarr
+    image: ghcr.io/home-operations/radarr:6.4.0.10523
+    volumes:
+      - ./radarr:/config
+      - ${DATA_PATH}/downloads/movies:/downloads
+      - ${DATA_PATH}/media/movies:/movies
+    ports:
+      - "7878:7878"
+
+  lidarr:
+    <<: *common
+    container_name: lidarr
+    image: ghcr.io/home-operations/lidarr:3.1.3.4975
+    volumes:
+      - ./lidarr:/config
+      - ${DATA_PATH}/downloads/music:/downloads
+      - ${DATA_PATH}/media/music:/music
+    ports:
+      - "8686:8686"
+
+  qbittorrent:
+    <<: *common
+    container_name: qbittorrent
+    image: ghcr.io/home-operations/qbittorrent:5.3.1
+    environment:
+      TZ: ${TZ}
+      QBT_WEBUI_PORT: "8080"
+      QBT_TORRENTING_PORT: "51413"
+    volumes:
+      - ./qbittorrent:/config
+      - ${DATA_PATH}/downloads:/downloads
+    ports:
+      - "8080:8080"
+      - "51413:51413/tcp"
+      - "51413:51413/udp"
+
+  slskd:
+    <<: *common
+    container_name: slskd
+    image: slskd/slskd:0.26.2
+    environment:
+      TZ: ${TZ}
+      # Secrets (from .env)
+      SLSKD_SLSK_USERNAME: ${SLSKD_SLSK_USERNAME}
+      SLSKD_SLSK_PASSWORD: ${SLSKD_SLSK_PASSWORD}
+      SLSKD_USERNAME: ${SLSKD_USERNAME}
+      SLSKD_PASSWORD: ${SLSKD_PASSWORD}
+      # Primary API key (Administrator), usable only from Docker networks (Lidarr/Tubifarry)
+      SLSKD_API_KEY: "cidr=172.16.0.0/12;${SLSKD_API_KEY}"
+      # Configuration carried over from TrueNAS
+      SLSKD_SLSK_LISTEN_PORT: "30337"
+      SLSKD_DOWNLOADS_DIR: /downloads
+      SLSKD_INCOMPLETE_DIR: /app/incomplete
+      SLSKD_SHARED_DIR: /music
+      SLSKD_UPLOAD_SLOTS: "2"
+      SLSKD_UPLOAD_SPEED_LIMIT: "15000"
+      SLSKD_SEARCH_REQUEST_FILTER: "^.{1,2}$$"
+      SLSKD_REMOTE_CONFIGURATION: "true"
+    volumes:
+      - ./slskd:/app
+      # Same folder Lidarr sees at /downloads, so imports need no path mapping
+      - ${DATA_PATH}/downloads/music:/downloads
+      - ${DATA_PATH}/media/music:/music:ro
+    ports:
+      - "5030:5030"
+      - "30337:30337/tcp"
+
+  flaresolverr:
+    container_name: flaresolverr
+    image: ghcr.io/flaresolverr/flaresolverr:v3.5.2
+    environment:
+      TZ: ${TZ}
+      LOG_LEVEL: info
+    restart: unless-stopped
+    # Only Prowlarr uses it (Cloudflare-protected indexers); not published on the host.
+
+  seerr:
+    <<: *common
+    container_name: seerr
+    image: ghcr.io/seerr-team/seerr:v3.5.2
+    init: true
+    volumes:
+      - ./seerr:/app/config
+    ports:
+      - "5055:5055"
+    healthcheck:
+      test: wget --no-verbose --tries=1 --spider http://localhost:5055/api/v1/status || exit 1
+      start_period: 20s
+      interval: 30s
+      timeout: 3s
+      retries: 3
