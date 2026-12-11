@@ -28,3 +28,9 @@ Thumbs.db
 
 # OpenCode local files
 .opencode/
+
+# Stack folders hold only what CI deploys: anything else (app data, restored
+# backups, .env) dropped into stacks/<name>/ by mistake is never committed.
+stacks/*/*
+!stacks/*/compose.yaml
+!stacks/*/.env.example
