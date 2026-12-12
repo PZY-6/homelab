@@ -49,6 +49,11 @@
       enabled: false,
     },
     {
+      description: "linuxserver.io arr tags: <app version>-ls<build>; ls bumps are image rebuilds of the same app version",
+      matchPackageNames: ["lscr.io/linuxserver/{lidarr,sonarr,radarr,prowlarr}"],
+      versioning: "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\.(?<build>\\d+)-ls(?<revision>\\d+)$",
+    },
+    {
       description: "Group GitHub Actions updates into a single PR",
       matchManagers: ["github-actions"],
       groupName: "GitHub Actions",
