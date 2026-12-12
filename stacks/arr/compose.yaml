@@ -1,35 +1,48 @@
 name: arr
 
 # Media automation stack migrated from TrueNAS SCALE.
-# Cutover phase: same images (home-operations) and versions as TrueNAS, and the
-# same container paths, so the restored databases work without path edits.
-# Moving app by app to the latest linuxserver.io images (done: Lidarr).
+# Prowlarr, Sonarr, Radarr, Lidarr and qBittorrent use linuxserver.io images;
+# container paths are the ones TrueNAS used, so the restored databases and
+# torrents need no path edits.
 #
 # - Configs and SQLite databases live on local disk (/opt/stacks/arr/<app>), never NFS.
 # - Everything runs as 568:568 (TrueNAS "apps"), the owner of the media on NFS.
 # - Services reach each other by name on this stack's network,
 #   e.g. http://qbittorrent:8080, http://slskd:5030, http://flaresolverr:8191.
+# - Image tags are the app version without the "-lsNNN" build suffix (linuxserver
+#   resets that counter); Renovate pins digests, so rebuilds arrive as digest PRs.
 
+# Non-linuxserver images: run directly as 568.
 x-common: &common
   user: "568:568"
   restart: unless-stopped
   environment:
     TZ: ${TZ}
 
+# linuxserver.io images: s6 init starts as root and drops to PUID/PGID itself,
+# so they must not get `user:`.
+x-linuxserver-env: &lsio-env
+  TZ: ${TZ}
+  PUID: "568"
+  PGID: "568"
+  UMASK: "002"
+
 services:
   prowlarr:
-    <<: *common
     container_name: prowlarr
-    image: ghcr.io/home-operations/prowlarr:2.6.3.5592
+    image: lscr.io/linuxserver/prowlarr:3.1.0
+    restart: unless-stopped
+    environment: *lsio-env
     volumes:
       - ./prowlarr:/config
     ports:
       - "9696:9696"
 
   sonarr:
-    <<: *common
     container_name: sonarr
-    image: ghcr.io/home-operations/sonarr:4.0.19.3009
+    image: lscr.io/linuxserver/sonarr:4.0.20
+    restart: unless-stopped
+    environment: *lsio-env
     volumes:
       - ./sonarr:/config
       - ${DATA_PATH}/downloads/shows:/downloads
@@ -38,9 +51,10 @@ services:
       - "8989:8989"
 
   radarr:
-    <<: *common
     container_name: radarr
-    image: ghcr.io/home-operations/radarr:6.4.0.10523
+    image: lscr.io/linuxserver/radarr:7.0.3
+    restart: unless-stopped
+    environment: *lsio-env
     volumes:
       - ./radarr:/config
       - ${DATA_PATH}/downloads/movies:/downloads
@@ -49,16 +63,11 @@ services:
       - "7878:7878"
 
   lidarr:
-    # linuxserver.io image: s6 init drops privileges to PUID/PGID itself,
-    # so no `user:` here. 3.1.6+ is required by the Tubifarry plugin (slskd).
+    # 3.1.6+ is required by the Tubifarry plugin (slskd).
     container_name: lidarr
-    image: lscr.io/linuxserver/lidarr:3.1.6.5079-ls52
+    image: lscr.io/linuxserver/lidarr:3.1.6
     restart: unless-stopped
-    environment:
-      TZ: ${TZ}
-      PUID: "568"
-      PGID: "568"
-      UMASK: "002"
+    environment: *lsio-env
     volumes:
       - ./lidarr:/config
       - ${DATA_PATH}/downloads/music:/downloads
@@ -67,13 +76,13 @@ services:
       - "8686:8686"
 
   qbittorrent:
-    <<: *common
     container_name: qbittorrent
-    image: ghcr.io/home-operations/qbittorrent:5.3.1
+    image: lscr.io/linuxserver/qbittorrent:5.3.1
+    restart: unless-stopped
     environment:
-      TZ: ${TZ}
-      QBT_WEBUI_PORT: "8080"
-      QBT_TORRENTING_PORT: "51413"
+      <<: *lsio-env
+      WEBUI_PORT: "8080"
+      TORRENTING_PORT: "51413"
     volumes:
       - ./qbittorrent:/config
       - ${DATA_PATH}/downloads:/downloads
