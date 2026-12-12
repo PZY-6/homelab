@@ -139,3 +139,12 @@ jobs:
           docker ps --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}'
           exit "$failed"
           EOF
+
+      - name: Clean up unused images
+        # Runs only after a successful deploy. Every update leaves the previous
+        # image behind; remove images no container uses once they are older
+        # than 7 days (by image creation date), so recent ones stay available
+        # for a quick rollback. Never fails the deploy.
+        run: |
+          ssh homelab 'docker image prune -af --filter "until=168h" && df -h / | tail -1' \
+            || echo "::warning::Image cleanup failed (deploy itself succeeded)"
