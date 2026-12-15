@@ -37,6 +37,20 @@ scrape_configs:
     static_configs:
       - targets: ["host.docker.internal:9100"]
         labels: { instance: monitoring }
+      - targets: ["192.168.1.150:9100"]
+        labels: { instance: docker-host }
+
+  # Per-container metrics (stacks/monitoring-agent)
+  - job_name: cadvisor
+    static_configs:
+      - targets: ["192.168.1.150:8090"]
+        labels: { instance: docker-host }
+
+  # The log shipper's own health (stacks/monitoring-agent)
+  - job_name: alloy
+    static_configs:
+      - targets: ["192.168.1.150:12345"]
+        labels: { instance: docker-host }
 
   # Is it up from a user's point of view? HTTP probes through blackbox.
   # Every service UI is added in phase 7.

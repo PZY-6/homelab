@@ -57,6 +57,8 @@ jobs:
           check alertmanager --entrypoint amtool "$(image prom/alertmanager)" check-config /c/alertmanager/alertmanager.yml
           check blackbox "$(image prom/blackbox-exporter)" --config.file=/c/blackbox/blackbox.yml --config.check
           check loki "$(image grafana/loki)" -config.file=/c/loki/loki.yml -verify-config
+          dir=stacks/monitoring-agent
+          check alloy "$(image grafana/alloy)" validate /c/alloy/config.alloy
 
   deploy:
     needs: validate

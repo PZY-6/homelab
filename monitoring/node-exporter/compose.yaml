@@ -12,5 +12,8 @@ services:
     command:
       # Read the VM's filesystems through the read-only bind mount below
       - --path.rootfs=/host
+      # Failed or stuck systemd units, read over D-Bus
+      - --collector.systemd
     volumes:
       - /:/host:ro,rslave
+      - /run/dbus/system_bus_socket:/var/run/dbus/system_bus_socket:ro

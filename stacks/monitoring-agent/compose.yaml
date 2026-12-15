@@ -1,0 +1,84 @@
+# Monitoring agents for the Docker VM. They only collect and send:
+# Prometheus on the monitoring VM scrapes node-exporter and cAdvisor,
+# and Alloy pushes logs to Loki there (monitoring/core).
+
+x-logging: &logging
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  # Host metrics: CPU, RAM, disks (incl. the NFS mounts), network, systemd health
+  node-exporter:
+    image: prom/node-exporter:v1.13.1
+    container_name: node-exporter
+    restart: unless-stopped
+    <<: *logging
+    # Host network and PID namespace so the metrics describe the VM, not the container
+    network_mode: host
+    pid: host
+    command:
+      - --path.rootfs=/host
+      # Failed or stuck systemd units, read over D-Bus
+      - --collector.systemd
+    volumes:
+      - /:/host:ro,rslave
+      - /run/dbus/system_bus_socket:/var/run/dbus/system_bus_socket:ro
+    mem_limit: 128m
+
+  # Per-container CPU, memory, network and restarts
+  cadvisor:
+    image: ghcr.io/google/cadvisor:v0.61.1
+    container_name: cadvisor
+    restart: unless-stopped
+    <<: *logging
+    # Needs the host's cgroups and devices to measure other containers
+    privileged: true
+    devices:
+      - /dev/kmsg:/dev/kmsg
+    command:
+      - --docker_only=true
+      - --housekeeping_interval=30s
+      # Keep the series count down: only the compose labels, no per-CPU data
+      - --store_container_labels=false
+      - --whitelisted_container_labels=com.docker.compose.project,com.docker.compose.service
+      - --disable_metrics=advtcp,cpu_topology,cpuset,hugetlb,memory_numa,percpu,process,referenced_memory,resctrl,sched,tcp,udp
+    ports:
+      - "8090:8080"
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    mem_limit: 256m
+
+  # Ships container logs and the system journal (incl. kernel messages) to Loki
+  alloy:
+    image: grafana/alloy:v1.23.0
+    container_name: alloy
+    restart: unless-stopped
+    <<: *logging
+    command:
+      - run
+      - --server.http.listen-addr=0.0.0.0:12345
+      - --storage.path=/var/lib/alloy/data
+      - /etc/alloy/config.alloy
+    ports:
+      # Alloy's own UI and metrics (LAN + Tailscale only)
+      - "12345:12345"
+    volumes:
+      - ./alloy:/etc/alloy:ro
+      - alloy-data:/var/lib/alloy/data
+      # Read-only: list containers and read their logs
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /var/log/journal:/var/log/journal:ro
+      - /run/log/journal:/run/log/journal:ro
+      - /etc/machine-id:/etc/machine-id:ro
+    mem_limit: 256m
+
+volumes:
+  # Remembers how far each log was read, so a restart neither loses nor repeats lines
+  alloy-data:

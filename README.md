@@ -23,6 +23,7 @@ Proxmox VE (Asus Chromebox 4)
      ├─ immich     (QuickSync + OpenVINO; Postgres 18 on local disk)
      ├─ arr        (Prowlarr, Sonarr, Radarr, Lidarr, qBittorrent, slskd, FlareSolverr, Seerr)
      ├─ metube
+     ├─ monitoring-agent (node-exporter, cAdvisor, Alloy → the monitoring VM)
      ├─ /mnt/data   ◀── NFS ── TrueNAS SCALE (media, downloads)
      └─ /mnt/immich ◀── NFS ── TrueNAS SCALE (photo library, own dataset)
 ```

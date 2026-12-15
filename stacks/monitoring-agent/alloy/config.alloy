@@ -1,0 +1,66 @@
+// Alloy on the Docker VM: container logs and the systemd journal → Loki.
+
+loki.write "monitoring" {
+  endpoint {
+    url = "http://192.168.1.151:3100/loki/api/v1/push"
+  }
+  external_labels = { host = "docker-host" }
+}
+
+// ---- Container logs ----
+discovery.docker "containers" {
+  host = "unix:///var/run/docker.sock"
+}
+
+// Rules only (targets come from discovery.docker): turn Docker metadata into labels
+discovery.relabel "containers" {
+  targets = []
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+    target_label  = "stack"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_log_stream"]
+    target_label  = "stream"
+  }
+}
+
+loki.source.docker "containers" {
+  host          = "unix:///var/run/docker.sock"
+  targets       = discovery.docker.containers.targets
+  relabel_rules = discovery.relabel.containers.rules
+  labels        = { job = "docker" }
+  forward_to    = [loki.write.monitoring.receiver]
+}
+
+// ---- System journal (services, SSH, kernel) ----
+loki.relabel "journal" {
+  forward_to = []
+
+  rule {
+    source_labels = ["__journal__systemd_unit"]
+    target_label  = "unit"
+  }
+  rule {
+    source_labels = ["__journal_priority_keyword"]
+    target_label  = "level"
+  }
+  // "kernel" for kernel messages, e.g. hung tasks
+  rule {
+    source_labels = ["__journal__transport"]
+    target_label  = "transport"
+  }
+}
+
+loki.source.journal "system" {
+  max_age       = "12h"
+  relabel_rules = loki.relabel.journal.rules
+  labels        = { job = "journal" }
+  forward_to    = [loki.write.monitoring.receiver]
+}
