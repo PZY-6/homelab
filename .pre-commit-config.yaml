@@ -13,7 +13,7 @@ repos:
     hooks:
       - id: docker-compose-check
         name: Validate Docker Compose files
-        entry: bash -c 'for f in stacks/**/compose.yaml; do docker compose -f "$f" config --quiet; done'
+        entry: bash -c 'shopt -s nullglob; for f in stacks/*/compose.yaml monitoring/*/compose.yaml; do docker compose -f "$f" config --quiet; done'
         language: system
-        files: ^stacks/.*/compose\.yaml$
+        files: ^(stacks|monitoring)/.*/compose\.yaml$
         pass_filenames: false
