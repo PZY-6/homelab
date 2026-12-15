@@ -99,7 +99,8 @@ services:
     depends_on:
       - prometheus
       - loki
-    mem_limit: 512m
+    # Idles at ~420 MB; headroom for dashboards with many panels
+    mem_limit: 768m
 
 volumes:
   prometheus-data:
