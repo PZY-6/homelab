@@ -17,7 +17,7 @@
 
   packageRules: [
     {
-      description: "Container images in stacks/*/compose.yaml",
+      description: "Container images in stacks/*/compose.yaml and monitoring/*/compose.yaml",
       matchManagers: ["docker-compose"],
       addLabels: ["containers"],
     },

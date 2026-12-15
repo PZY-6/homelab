@@ -1,6 +1,6 @@
 # Homelab
 
-GitOps-managed homelab. Every change goes through Git: pull requests are validated, and merging to `main` deploys Docker Compose stacks to a Proxmox-hosted Ubuntu VM over a private Tailscale network. The VM is never exposed to the internet.
+GitOps-managed homelab. Every change goes through Git: pull requests are validated, and merging to `main` deploys Docker Compose stacks to Proxmox-hosted Ubuntu VMs over a private Tailscale network. The VMs are never exposed to the internet.
 
 ## Architecture
 
@@ -11,20 +11,23 @@ Renovate / me ──PR──▶ GitHub Actions: validate (required check)
                      GitHub Actions: deploy
                           │ 1. validate: docker compose config
                           │ 2. join tailnet via GitHub OIDC (ephemeral node, tag:ci)
-                          │ 3. rsync stacks/ ──▶ /opt/stacks/
+                          │ 3. rsync stacks/     ──▶ docker-host:/opt/stacks/
+                          │          monitoring/ ──▶ monitoring:/opt/monitoring/
                           │ 4. ssh: docker compose up -d
                           ▼
 Proxmox VE (Asus Chromebox 4)
+ ├─ Ubuntu VM "monitoring" (Docker; monitoring stack, being built)
  └─ Ubuntu VM "docker-host" (Docker, Dockge UI)
      ├─ jellyfin   (Intel QuickSync via /dev/dri)
      ├─ navidrome
      ├─ immich     (QuickSync + OpenVINO; Postgres 18 on local disk)
      ├─ arr        (Prowlarr, Sonarr, Radarr, Lidarr, qBittorrent, slskd, FlareSolverr, Seerr)
      ├─ metube
-     └─ /mnt/data  ◀── NFS ── TrueNAS SCALE (media + photo library)
+     ├─ /mnt/data   ◀── NFS ── TrueNAS SCALE (media, downloads)
+     └─ /mnt/immich ◀── NFS ── TrueNAS SCALE (photo library, own dataset)
 ```
 
-- **Stacks:** `stacks/<service>/compose.yaml` is deployed to `/opt/stacks/<service>/` on the VM.
+- **Stacks:** `stacks/<service>/compose.yaml` is deployed to `/opt/stacks/<service>/` on `docker-host`; `monitoring/<stack>/` (compose file plus its config files) to `/opt/monitoring/<stack>/` on `monitoring`. Each VM is a separate deploy job, so one failing never blocks the other.
 - **Secrets:** `.env` files live only on the VM (gitignored). `.env.example` documents each variable.
 - **Data placement:** media, downloads and photo libraries live on TrueNAS (NFS). Databases (Postgres, and the arr apps' SQLite) stay on the VM's local disk, because databases on NFS are unsafe.
 - **Permissions:** apps that write to NFS run as uid/gid `568` (TrueNAS `apps`), the owner of the existing media.
@@ -33,8 +36,8 @@ Proxmox VE (Asus Chromebox 4)
 ## How changes flow
 
 1. A change arrives as a PR, either from Renovate or written by hand.
-2. `validate` runs `docker compose config` on every stack. It is a required check on `main`.
-3. Merging to `main` triggers `deploy`, but only when `stacks/**` or the workflow changes.
+2. `validate` runs `docker compose config` on every stack in `stacks/` and `monitoring/`. It is a required check on `main`.
+3. Merging to `main` triggers `deploy`, but only when `stacks/**`, `monitoring/**` or the workflow changes. Both VMs are deployed on every run; unchanged stacks are left as they are.
 4. Rollback is `git revert <commit>`, which redeploys the previous version. Apps that migrate their database on upgrade (e.g. Navidrome) also need a database backup taken before the merge.
 
 ## Dependency updates (Renovate)
@@ -66,21 +69,23 @@ Proxmox VE (Asus Chromebox 4)
 
 | Secret | Purpose |
 |---|---|
-| `HOME_LAB_HOST` | Tailscale IP of the VM |
-| `HOME_LAB_USERNAME` | Deploy user on the VM |
-| `HOME_LAB_SSH_KEY` | Private key whose public half is in the user's `authorized_keys` |
+| `HOME_LAB_HOST` | Tailscale IP of `docker-host` |
+| `MONITORING_HOST` | Tailscale IP of `monitoring` |
+| `HOME_LAB_USERNAME` | Deploy user, the same on both VMs |
+| `HOME_LAB_SSH_KEY` | Private key whose public half is in that user's `authorized_keys` on both VMs |
 
 ## Tailscale
 
-**Policy.** CI runners can only reach SSH on the Docker VM:
+**Policy.** CI runners can only reach SSH on the two VMs:
 
 ```jsonc
 {
   "tagOwners": { "tag:ci": ["autogroup:admin"] },
-  "hosts":     { "docker-host": "<vm-tailscale-ip>" },
+  "hosts":     { "docker-host": "<vm-tailscale-ip>", "monitoring": "<vm-tailscale-ip>" },
   "grants": [
     { "src": ["autogroup:member"], "dst": ["*"],           "ip": ["*"] },
-    { "src": ["tag:ci"],           "dst": ["docker-host"], "ip": ["tcp:22"] }
+    { "src": ["tag:ci"],           "dst": ["docker-host"], "ip": ["tcp:22"] },
+    { "src": ["tag:ci"],           "dst": ["monitoring"],  "ip": ["tcp:22"] }
   ]
 }
 ```
@@ -99,3 +104,5 @@ GitHub's `sub` claim includes the numeric owner and repo IDs. The plain form `re
 2. Add `stacks/<name>/.env.example` with placeholder values.
 3. If the stack needs real values, create `/opt/stacks/<name>/.env` on the VM. Otherwise the first deploy copies it from `.env.example`. Mark placeholder secrets as `change-me`: the deploy refuses to copy an example file containing it.
 4. Open a PR. Once `validate` passes, merge to deploy.
+
+A monitoring stack works the same way under `monitoring/<name>/`, with `/opt/monitoring/<name>/.env` on the monitoring VM.

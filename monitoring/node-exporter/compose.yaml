@@ -1,0 +1,16 @@
+# Host metrics (CPU, RAM, disk, network, filesystems) for the monitoring VM itself.
+# First stack deployed to the monitoring VM: it also proves the CI pipeline works.
+# Prometheus scrapes it at <monitoring-vm>:9100 (LAN + Tailscale only).
+services:
+  node-exporter:
+    image: prom/node-exporter:v1.13.1
+    container_name: node-exporter
+    restart: unless-stopped
+    # Host network and PID namespace so the metrics describe the VM, not the container
+    network_mode: host
+    pid: host
+    command:
+      # Read the VM's filesystems through the read-only bind mount below
+      - --path.rootfs=/host
+    volumes:
+      - /:/host:ro,rslave
