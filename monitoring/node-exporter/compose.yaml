@@ -17,3 +17,7 @@ services:
     volumes:
       - /:/host:ro,rslave
       - /run/dbus/system_bus_socket:/var/run/dbus/system_bus_socket:ro
+    # Docker's default AppArmor profile blocks D-Bus, which the systemd
+    # collector needs; the container stays read-only and unprivileged
+    security_opt:
+      - apparmor=unconfined

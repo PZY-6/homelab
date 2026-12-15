@@ -26,6 +26,10 @@ services:
     volumes:
       - /:/host:ro,rslave
       - /run/dbus/system_bus_socket:/var/run/dbus/system_bus_socket:ro
+    # Docker's default AppArmor profile blocks D-Bus, which the systemd
+    # collector needs; the container stays read-only and unprivileged
+    security_opt:
+      - apparmor=unconfined
     mem_limit: 128m
 
   # Per-container CPU, memory, network and restarts
@@ -53,7 +57,8 @@ services:
       - /sys:/sys:ro
       - /var/lib/docker/:/var/lib/docker:ro
       - /dev/disk/:/dev/disk:ro
-    mem_limit: 256m
+    # ~210 MB with 19 containers
+    mem_limit: 384m
 
   # Ships container logs and the system journal (incl. kernel messages) to Loki
   alloy:
