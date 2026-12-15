@@ -34,3 +34,5 @@ Thumbs.db
 stacks/*/*
 !stacks/*/compose.yaml
 !stacks/*/.env.example
+# Config files a stack needs next to its compose file
+!stacks/monitoring-agent/alloy/
