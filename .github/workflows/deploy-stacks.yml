@@ -45,6 +45,19 @@ jobs:
             echo "::endgroup::"
           done
 
+      - name: Check monitoring configs
+        # Each tool checks its own config, using the exact image version the
+        # stack runs (read from compose.yaml, so Renovate updates both at once)
+        run: |
+          set -euo pipefail
+          dir=monitoring/core
+          image() { docker compose -f "$dir/compose.yaml" config --images | grep -m1 "^$1:"; }
+          check() { echo "::group::$1"; shift; docker run --rm -v "$PWD/$dir:/c:ro" "$@"; echo "::endgroup::"; }
+          check prometheus --entrypoint promtool "$(image prom/prometheus)" check config /c/prometheus/prometheus.yml
+          check alertmanager --entrypoint amtool "$(image prom/alertmanager)" check-config /c/alertmanager/alertmanager.yml
+          check blackbox "$(image prom/blackbox-exporter)" --config.file=/c/blackbox/blackbox.yml --config.check
+          check loki "$(image grafana/loki)" -config.file=/c/loki/loki.yml -verify-config
+
   deploy:
     needs: validate
     # Never deploy from PRs (also keeps the Tailscale OIDC subject = refs/heads/main)
@@ -125,17 +138,27 @@ jobs:
 
       - name: Sync stack files
         run: |
-          rsync -rlptv --exclude='.env' "$SRC/" "target:$DEST/"
+          set -euo pipefail
+          # Compare by content (-c): only files that really changed are sent and listed
+          changed="$(rsync -rlptc --exclude='.env' --out-format='%n' "$SRC/" "target:$DEST/")"
+          printf '%s\n' "$changed"
+          # Stacks whose config files changed (anything but compose.yaml and
+          # .env.example) are restarted after deploy, so they load the new config
+          restart="$(printf '%s\n' "$changed" | grep '/' | grep -v '/$' \
+            | grep -vE '^[^/]+/(compose\.yaml|\.env\.example)$' | cut -d/ -f1 | sort -u | xargs || true)"
+          echo "Config changed in: ${restart:-nothing}"
+          echo "RESTART_STACKS=$restart" >> "$GITHUB_ENV"
 
       - name: Deploy stacks
         run: |
           # Only deploy stacks tracked in this repo (Dockge etc. are left alone)
           stacks="$(for d in "$SRC"/*/; do if [ -f "$d/compose.yaml" ]; then basename "$d"; fi; done | xargs)"
           echo "Stacks: $stacks"
-          ssh target "bash -s -- $DEST $stacks" <<'EOF'
+          ssh target "bash -s -- '$DEST' '$RESTART_STACKS' $stacks" <<'EOF'
           set -euo pipefail
           dest="$1"
-          shift
+          restart=" $2 "
+          shift 2
           failed=0
           for stack in "$@"; do
             dir="$dest/$stack"
@@ -152,6 +175,10 @@ jobs:
             fi
             if docker compose -f "$dir/compose.yaml" config --quiet \
               && docker compose -f "$dir/compose.yaml" up -d --remove-orphans; then
+              if [[ "$restart" == *" $stack "* ]]; then
+                echo "    config files changed: restarting $stack"
+                docker compose -f "$dir/compose.yaml" restart || { echo "::error::Failed to restart $stack"; failed=1; }
+              fi
               echo "    $stack deployed"
             else
               echo "::error::Failed to deploy $stack"

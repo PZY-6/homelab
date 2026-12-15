@@ -1,0 +1,56 @@
+# Prometheus scrape config. Targets are added phase by phase (see the
+# monitoring plan); alert rules arrive with alerting (phase 8).
+global:
+  scrape_interval: 30s
+  evaluation_interval: 30s
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+scrape_configs:
+  # The monitoring stack watching itself
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+        labels: { instance: monitoring }
+  - job_name: alertmanager
+    static_configs:
+      - targets: ["alertmanager:9093"]
+        labels: { instance: monitoring }
+  - job_name: blackbox
+    static_configs:
+      - targets: ["blackbox:9115"]
+        labels: { instance: monitoring }
+  - job_name: loki
+    static_configs:
+      - targets: ["loki:3100"]
+        labels: { instance: monitoring }
+  - job_name: grafana
+    static_configs:
+      - targets: ["grafana:3000"]
+        labels: { instance: monitoring }
+
+  # Host metrics, one entry per machine (instance = the machine's name)
+  - job_name: node
+    static_configs:
+      - targets: ["host.docker.internal:9100"]
+        labels: { instance: monitoring }
+
+  # Is it up from a user's point of view? HTTP probes through blackbox.
+  # Every service UI is added in phase 7.
+  - job_name: blackbox-http
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets:
+          - http://grafana:3000/api/health
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox:9115
