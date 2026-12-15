@@ -1,0 +1,8 @@
+# Alert routing. Until the Telegram receiver arrives (phase 8), alerts are
+# visible in the Alertmanager and Grafana UIs but not sent anywhere.
+route:
+  receiver: "null"
+  group_by: [alertname, instance]
+
+receivers:
+  - name: "null"

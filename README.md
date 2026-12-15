@@ -37,7 +37,7 @@ Proxmox VE (Asus Chromebox 4)
 
 1. A change arrives as a PR, either from Renovate or written by hand.
 2. `validate` runs `docker compose config` on every stack in `stacks/` and `monitoring/`. It is a required check on `main`.
-3. Merging to `main` triggers `deploy`, but only when `stacks/**`, `monitoring/**` or the workflow changes. Both VMs are deployed on every run; unchanged stacks are left as they are.
+3. Merging to `main` triggers `deploy`, but only when `stacks/**`, `monitoring/**` or the workflow changes. Both VMs are deployed on every run; unchanged stacks are left as they are. A stack whose config files changed (e.g. `prometheus.yml`) is restarted so it loads them. For the monitoring stack, `validate` also runs each tool's own config check (`promtool`, `amtool`, blackbox, Loki).
 4. Rollback is `git revert <commit>`, which redeploys the previous version. Apps that migrate their database on upgrade (e.g. Navidrome) also need a database backup taken before the merge.
 
 ## Dependency updates (Renovate)
