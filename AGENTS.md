@@ -26,3 +26,17 @@
 3. **Image Versions:** Always use `amd64`-compatible images and explicit version tags (avoid silent changes to PostgreSQL major versions).
 4. **Hardware Passthrough:** For media/AI apps8 always include `devices: ["/dev/dri:/dev/dri"]` and `group_add` with the `video` and `render` GIDs.
 5. **Compose Validation:** Always run `docker compose -f stacks/<service-name>/compose.yaml config --quiet` after editing any Compose file to verify syntax before finishing.
+
+## Agent skills
+
+### Issue tracker
+
+Issues live in GitHub Issues on `PZY-6/homelab` (public), managed with the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default triage labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root, created lazily. See `docs/agents/domain.md`.
