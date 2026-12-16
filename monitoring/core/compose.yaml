@@ -15,7 +15,7 @@ x-logging: &logging
 
 services:
   prometheus:
-    image: prom/prometheus:v3.17.0
+    image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
     container_name: prometheus
     restart: unless-stopped
     <<: *logging
@@ -36,7 +36,7 @@ services:
     mem_limit: 1536m
 
   alertmanager:
-    image: prom/alertmanager:v0.35.1
+    image: prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
     container_name: alertmanager
     restart: unless-stopped
     <<: *logging
@@ -53,7 +53,7 @@ services:
     mem_limit: 128m
 
   blackbox:
-    image: prom/blackbox-exporter:v0.30.0
+    image: prom/blackbox-exporter:v0.30.0@sha256:a4b19cef2800d1ab47dd77f7feb9cd9295d45419b0354339f45c912358b5286e
     container_name: blackbox
     restart: unless-stopped
     <<: *logging
@@ -64,7 +64,7 @@ services:
     mem_limit: 64m
 
   loki:
-    image: grafana/loki:3.7.11
+    image: grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
     container_name: loki
     restart: unless-stopped
     <<: *logging
@@ -79,7 +79,7 @@ services:
     mem_limit: 768m
 
   grafana:
-    image: grafana/grafana:13.3.3
+    image: grafana/grafana:13.3.3@sha256:0446304a3080a17bd1a795e37471547791d04ca3a72f40279013202e04a61e64
     container_name: grafana
     restart: unless-stopped
     <<: *logging

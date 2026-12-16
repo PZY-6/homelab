@@ -3,7 +3,7 @@
 # Prometheus scrapes it at <monitoring-vm>:9100 (LAN + Tailscale only).
 services:
   node-exporter:
-    image: prom/node-exporter:v1.13.1
+    image: prom/node-exporter:v1.13.1@sha256:7296504d4ada44b7d7ab4431e27e9f9900d8488f8d55842f4b12ae2704e16dfe
     container_name: node-exporter
     restart: unless-stopped
     # Host network and PID namespace so the metrics describe the VM, not the container
