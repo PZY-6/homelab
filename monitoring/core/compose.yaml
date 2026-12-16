@@ -63,6 +63,23 @@ services:
       - ./blackbox:/etc/blackbox:ro
     mem_limit: 64m
 
+  # Proxmox API metrics: per-VM CPU/RAM/disk, storage usage, guest state,
+  # guests missing from backup jobs. Read-only API token (role PVEAuditor
+  # on "/"). Only Prometheus scrapes it, over the stack network: no port.
+  pve-exporter:
+    image: prompve/prometheus-pve-exporter:3.12.0@sha256:e49466559449074596e762dd09c9a76c9be9b6a1ffacf7bc8ceb827169cb180e
+    container_name: pve-exporter
+    restart: unless-stopped
+    <<: *logging
+    init: true
+    environment:
+      PVE_USER: monitoring@pve
+      PVE_TOKEN_NAME: prometheus
+      PVE_TOKEN_VALUE: ${PVE_TOKEN_VALUE}
+      # Proxmox uses its self-signed certificate on :8006
+      PVE_VERIFY_SSL: "false"
+    mem_limit: 128m
+
   loki:
     image: grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
     container_name: loki
