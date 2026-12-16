@@ -39,6 +39,26 @@ scrape_configs:
         labels: { instance: monitoring }
       - targets: ["192.168.1.150:9100"]
         labels: { instance: docker-host }
+      # Proxmox host (Debian package prometheus-node-exporter)
+      - targets: ["192.168.1.100:9100"]
+        labels: { instance: chromebox4 }
+
+  # Proxmox API through pve-exporter: the target is the Proxmox host,
+  # the exporter queries it and answers for it
+  - job_name: pve
+    metrics_path: /pve
+    params:
+      module: [default]
+      cluster: ["1"]
+      node: ["1"]
+    static_configs:
+      - targets: ["192.168.1.100"]
+        labels: { instance: chromebox4 }
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - target_label: __address__
+        replacement: pve-exporter:9221
 
   # Per-container metrics (stacks/monitoring-agent)
   - job_name: cadvisor
