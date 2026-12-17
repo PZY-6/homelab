@@ -1,7 +1,13 @@
-# Probe modules used by Prometheus' blackbox-http job
+# Probe modules used by Prometheus' blackbox-* jobs
 modules:
   http_2xx:
     prober: http
     timeout: 5s
     http:
+      preferred_ip_protocol: ip4
+  # The port accepts a TCP connection (e.g. truenas NFS)
+  tcp_connect:
+    prober: tcp
+    timeout: 5s
+    tcp:
       preferred_ip_protocol: ip4

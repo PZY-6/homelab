@@ -1,0 +1,23 @@
+# Homelab
+
+A single-household homelab: one Proxmox box running two VMs, plus a NAS, serving media, photos and their monitoring.
+
+## Machines
+
+Each machine has exactly one name. It's used everywhere: in conversation, metric labels, dashboards and alerts.
+
+**chromebox4**:
+The Asus Chromebox 4 running Proxmox VE, which hosts **docker-host** and **monitoring**.
+_Avoid_: Proxmox host, host, the Chromebox (except when you mean the physical box)
+
+**docker-host**:
+VM 100 on **chromebox4**, where all the user-facing services run.
+_Avoid_: Docker VM, homelab VM, the VM
+
+**monitoring**:
+VM 101 on **chromebox4**, where the metrics, logs, dashboards and alerting run. It's kept separate so it survives problems on **docker-host**.
+_Avoid_: monitoring VM (fine in prose, but the name is **monitoring**), observability VM
+
+**truenas**:
+The TrueNAS SCALE NAS that holds the media, downloads and photos, which **docker-host** uses over NFS.
+_Avoid_: NAS (fine in prose), storage server, TrueNAS box

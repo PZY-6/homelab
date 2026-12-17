@@ -88,3 +88,19 @@ scrape_configs:
         target_label: instance
       - target_label: __address__
         replacement: blackbox:9115
+
+  # Is the port open? TCP probes through blackbox, for services without
+  # an HTTP endpoint. instance = the machine, service = what's probed.
+  - job_name: blackbox-tcp
+    metrics_path: /probe
+    params:
+      module: [tcp_connect]
+    static_configs:
+      # docker-host's media and photos live on these NFS shares
+      - targets: ["192.168.1.200:2049"]
+        labels: { instance: truenas, service: nfs }
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - target_label: __address__
+        replacement: blackbox:9115
