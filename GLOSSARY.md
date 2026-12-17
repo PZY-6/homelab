@@ -29,5 +29,5 @@ Something a person opens or connects to at one address on a machine, e.g. Jellyf
 _Avoid_: app (fine in prose), stack, UI
 
 **container**:
-One running Docker container. A container belongs to at most one **service**: Immich's Postgres belongs to Immich, FlareSolverr to Prowlarr (it exists only for Prowlarr). The monitoring plumbing (agents, Prometheus, Loki, …) belongs to no service.
+One running Docker container. A container belongs to at most one **service**: Immich's Postgres belongs to Immich, FlareSolverr to Prowlarr (it exists only for Prowlarr). The monitoring plumbing that collects and stores metrics and logs belongs to no service; Grafana, where people look at them, is a service.
 _Avoid_: service (when you mean a single container), app
