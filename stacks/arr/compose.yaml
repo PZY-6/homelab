@@ -127,6 +127,10 @@ services:
       SLSKD_UPLOAD_SPEED_LIMIT: "15000"
       SLSKD_SEARCH_REQUEST_FILTER: "^.{1,2}$$"
       SLSKD_REMOTE_CONFIGURATION: "true"
+      # Prometheus metrics on :5030/metrics, no auth (LAN/Tailscale only,
+      # like every exporter here)
+      SLSKD_METRICS: "true"
+      SLSKD_METRICS_NO_AUTH: "true"
     volumes:
       - ./slskd:/app
       # Same folder Lidarr sees at /downloads, so imports need no path mapping

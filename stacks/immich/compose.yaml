@@ -21,8 +21,15 @@ services:
       - /etc/localtime:/etc/localtime:ro
     env_file:
       - .env
+    environment:
+      # Prometheus metrics of both workers in this container, no auth
+      IMMICH_TELEMETRY_INCLUDE: all
     ports:
       - "2283:2283"
+      # Metrics: API worker (8081) and microservices worker (8082); host
+      # 8081 is MeTube and 8090 cAdvisor, hence 8091/8092
+      - "8091:8081"
+      - "8092:8082"
     devices:
       - /dev/dri:/dev/dri
     group_add:

@@ -1,5 +1,6 @@
 # Monitoring agents for the Docker VM. They only collect and send:
-# Prometheus on the monitoring VM scrapes node-exporter and cAdvisor,
+# Prometheus on the monitoring VM scrapes node-exporter, cAdvisor and the
+# qBittorrent exporter,
 # and Alloy pushes logs to Loki there (monitoring/core).
 
 x-logging: &logging
@@ -60,6 +61,23 @@ services:
       - /dev/disk/:/dev/disk:ro
     # ~210 MB with 19 containers
     mem_limit: 384m
+
+  # qBittorrent metrics: transfer speeds, totals, torrents by state,
+  # categories, trackers. Talks to qBittorrent like a user would, at its LAN
+  # address, with an API key (Web UI → Options → Web UI → API Key). The key
+  # has full access, like the Web UI password: it stays in .env only.
+  qbittorrent-exporter:
+    image: ghcr.io/martabal/qbittorrent-exporter:v2.0.4@sha256:9289fc5ad5cef7af6af5af5ab5ed7b8d609827490ba374df858905d66da7ec5f
+    container_name: qbittorrent-exporter
+    restart: unless-stopped
+    <<: *logging
+    environment:
+      QBITTORRENT_BASE_URL: http://192.168.1.150:8080
+      QBITTORRENT_API_KEY: ${QBITTORRENT_API_KEY}
+    ports:
+      # Host 8090 is cAdvisor
+      - "8093:8090"
+    mem_limit: 64m
 
   # Ships container logs and the system journal (incl. kernel messages) to Loki
   alloy:

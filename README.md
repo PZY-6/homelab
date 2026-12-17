@@ -23,7 +23,7 @@ Proxmox VE (Asus Chromebox 4)
      ├─ immich     (QuickSync + OpenVINO; Postgres 18 on local disk)
      ├─ arr        (Prowlarr, Sonarr, Radarr, Lidarr, qBittorrent, slskd, FlareSolverr, Seerr)
      ├─ metube
-     ├─ monitoring-agent (node-exporter, cAdvisor, Alloy → the monitoring VM)
+     ├─ monitoring-agent (node-exporter, cAdvisor, qBittorrent exporter, Alloy → the monitoring VM)
      ├─ /mnt/data   ◀── NFS ── TrueNAS SCALE (media, downloads)
      └─ /mnt/immich ◀── NFS ── TrueNAS SCALE (photo library, own dataset)
 ```
@@ -106,7 +106,8 @@ GitHub's `sub` claim includes the numeric owner and repo IDs. The plain form `re
 3. If the stack needs real values, create `/opt/stacks/<name>/.env` on the VM. Otherwise the first deploy copies it from `.env.example`. Mark placeholder secrets as `change-me`: the deploy refuses to copy an example file containing it.
 4. If the stack is a **service** (something a person opens, see `GLOSSARY.md`):
    - give every container that belongs to it the label `homelab.service: <service>`, which monitoring copies onto container metrics and logs;
-   - add its probe to the `blackbox-http` job in `monitoring/core/prometheus/prometheus.yml`, on a no-login health endpoint, with `instance`, `service` and `container` labels.
+   - add its probe to the `blackbox-http` job in `monitoring/core/prometheus/prometheus.yml`, on a no-login health endpoint, with `instance`, `service` and `container` labels;
+   - if it exposes metrics, add a scrape job with the same labels. A metrics port published on docker-host must not clash: taken are 8090 (cAdvisor), 8091/8092 (Immich), 8093 (qBittorrent exporter), 9100 (node-exporter), 12345 (Alloy), besides the services' own ports.
 5. Open a PR. Once `validate` passes, merge to deploy.
 
 A monitoring stack works the same way under `monitoring/<name>/`, with `/opt/monitoring/<name>/.env` on the monitoring VM.
