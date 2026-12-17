@@ -7,10 +7,14 @@ name: immich
 #   - Intel QuickSync (server) and OpenVINO (machine learning) via /dev/dri.
 #   - Model cache stored under /opt/stacks/immich instead of a named volume.
 # Server and machine-learning images must always be on the same version.
+# All four containers carry homelab.service: immich, so monitoring shows
+# them as one service (GLOSSARY.md).
 
 services:
   immich-server:
     container_name: immich_server
+    labels:
+      homelab.service: immich
     image: ghcr.io/immich-app/immich-server:v3.4.1@sha256:7c489add298fc2f92cda4c777de6462aa206877e04087b815f62c7664af0b53b
     volumes:
       - ${UPLOAD_LOCATION}:/data
@@ -33,6 +37,8 @@ services:
 
   immich-machine-learning:
     container_name: immich_machine_learning
+    labels:
+      homelab.service: immich
     image: ghcr.io/immich-app/immich-machine-learning:v3.4.1-openvino@sha256:97f60b06c5938c326d3ba416bcf24bc94d233f34554c05f3b76336f98ffd5ea9
     volumes:
       - ./model-cache:/cache
@@ -52,6 +58,8 @@ services:
 
   redis:
     container_name: immich_redis
+    labels:
+      homelab.service: immich
     image: docker.io/valkey/valkey:9@sha256:1789cb9924bde095461d6d1f4543deefa5929aaff7808a86f4b8f0f275a60b91
     healthcheck:
       test: redis-cli ping | grep -q PONG || exit 1
@@ -59,6 +67,8 @@ services:
 
   database:
     container_name: immich_postgres
+    labels:
+      homelab.service: immich
     # Major version and extensions must match the database being restored.
     # Never change this image without a dump + restore plan (see renovate.json5).
     image: ghcr.io/immich-app/postgres:18-vectorchord1.1.1-pgvector0.8.5@sha256:4c3a3696605d5e436ca35b703c4918c46fedf8ddd3597c5610ba91c1ee3b0dd1
