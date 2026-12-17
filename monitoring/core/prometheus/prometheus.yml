@@ -69,10 +69,28 @@ scrape_configs:
         labels: { instance: truenas }
 
   # Per-container metrics (stacks/monitoring-agent)
+  # Labels as on probes and logs (GLOSSARY.md): container = the Docker
+  # name (cAdvisor's "name", kept too), service = the container's
+  # homelab.service label from its compose file; none for plumbing.
   - job_name: cadvisor
     static_configs:
       - targets: ["192.168.1.150:8090"]
         labels: { instance: docker-host }
+    metric_relabel_configs:
+      - source_labels: [name]
+        regex: (.+)
+        target_label: container
+      - source_labels: [container_label_homelab_service]
+        regex: (.+)
+        target_label: service
+      # Dockge isn't deployed from this repo, so it has no homelab.service.
+      # Keep in sync with stacks/monitoring-agent/alloy/config.alloy.
+      - source_labels: [container, service]
+        regex: dockge;
+        target_label: service
+        replacement: dockge
+      - action: labeldrop
+        regex: container_label_homelab_service
 
   # The log shipper's own health (stacks/monitoring-agent)
   - job_name: alloy

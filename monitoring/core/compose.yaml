@@ -117,6 +117,9 @@ services:
   grafana:
     image: grafana/grafana:13.3.3@sha256:0446304a3080a17bd1a795e37471547791d04ca3a72f40279013202e04a61e64
     container_name: grafana
+    # The one service in this stack (GLOSSARY.md); the rest is plumbing
+    labels:
+      homelab.service: grafana
     restart: unless-stopped
     <<: *logging
     environment:

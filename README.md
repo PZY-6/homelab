@@ -104,7 +104,9 @@ GitHub's `sub` claim includes the numeric owner and repo IDs. The plain form `re
 1. Create `stacks/<name>/compose.yaml`. Use an explicit image tag and `${VARIABLE}` syntax for any secret values.
 2. Add `stacks/<name>/.env.example` with placeholder values.
 3. If the stack needs real values, create `/opt/stacks/<name>/.env` on the VM. Otherwise the first deploy copies it from `.env.example`. Mark placeholder secrets as `change-me`: the deploy refuses to copy an example file containing it.
-4. If the stack is a **service** (something a person opens, see `GLOSSARY.md`), add its probe to the `blackbox-http` job in `monitoring/core/prometheus/prometheus.yml`, on a no-login health endpoint, with `instance`, `service` and `container` labels.
+4. If the stack is a **service** (something a person opens, see `GLOSSARY.md`):
+   - give every container that belongs to it the label `homelab.service: <service>`, which monitoring copies onto container metrics and logs;
+   - add its probe to the `blackbox-http` job in `monitoring/core/prometheus/prometheus.yml`, on a no-login health endpoint, with `instance`, `service` and `container` labels.
 5. Open a PR. Once `validate` passes, merge to deploy.
 
 A monitoring stack works the same way under `monitoring/<name>/`, with `/opt/monitoring/<name>/.env` on the monitoring VM.
