@@ -128,6 +128,12 @@ scrape_configs:
     static_configs:
       - targets: ["192.168.1.150:8093"]
         labels: { instance: docker-host, service: qbittorrent, container: qbittorrent }
+    metric_relabel_configs:
+      # The exporter's own Go runtime metrics describe the exporter, not
+      # qbittorrent; "up" already tells whether the exporter is alive
+      - source_labels: [__name__]
+        regex: (go|process)_.+
+        action: drop
 
   # Is each service up from a user's point of view? HTTP probes through
   # blackbox, to the same LAN address a user opens, on the app's no-login

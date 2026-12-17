@@ -1,5 +1,6 @@
 # Monitoring agents for the Docker VM. They only collect and send:
-# Prometheus on the monitoring VM scrapes node-exporter and cAdvisor,
+# Prometheus on the monitoring VM scrapes node-exporter, cAdvisor and the
+# qBittorrent exporter,
 # and Alloy pushes logs to Loki there (monitoring/core).
 
 x-logging: &logging
