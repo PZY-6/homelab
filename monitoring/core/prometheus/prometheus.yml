@@ -60,6 +60,14 @@ scrape_configs:
       - target_label: __address__
         replacement: pve-exporter:9221
 
+  # truenas Netdata metrics, pushed over Graphite and mapped by
+  # graphite-exporter (CPU, RAM, ARC, disks, temperatures, network, NFS).
+  # Also includes the exporter's own graphite_* / go_* metrics.
+  - job_name: truenas
+    static_configs:
+      - targets: ["graphite-exporter:9108"]
+        labels: { instance: truenas }
+
   # Per-container metrics (stacks/monitoring-agent)
   - job_name: cadvisor
     static_configs:
