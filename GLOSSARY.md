@@ -21,3 +21,13 @@ _Avoid_: monitoring VM (fine in prose, but the name is **monitoring**), observab
 **truenas**:
 The TrueNAS SCALE NAS that holds the media, downloads and photos, which **docker-host** uses over NFS.
 _Avoid_: NAS (fine in prose), storage server, TrueNAS box
+
+## What runs on the machines
+
+**service**:
+Something a person opens or connects to at one address on a machine, e.g. Jellyfin, Sonarr, Dockge, the Proxmox UI. Admin UIs are services too. A service owns one or more **containers**, including helpers nobody opens directly: Immich is one service made of its server, machine learning, Postgres and Redis.
+_Avoid_: app (fine in prose), stack, UI
+
+**container**:
+One running Docker container. A container belongs to at most one **service**: Immich's Postgres belongs to Immich, FlareSolverr to Prowlarr (it exists only for Prowlarr). The monitoring plumbing (agents, Prometheus, Loki, …) belongs to no service.
+_Avoid_: service (when you mean a single container), app
