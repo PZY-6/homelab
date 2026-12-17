@@ -80,6 +80,20 @@ services:
       PVE_VERIFY_SSL: "false"
     mem_limit: 128m
 
+  # truenas pushes its Netdata metrics here in Graphite format (Reporting →
+  # Exporters), and this turns them into Prometheus metrics. Phase 6
+  # inventory step: no mapping rules yet and Prometheus doesn't scrape it;
+  # read what arrives on :9108/metrics from inside the stack network.
+  graphite-exporter:
+    image: prom/graphite-exporter:v0.17.0@sha256:c1a266f63a84fd11048ab6ad1552a4c497b14522d02823925247698e41eeac2b
+    container_name: graphite-exporter
+    restart: unless-stopped
+    <<: *logging
+    ports:
+      # Graphite plaintext ingest; Netdata sends over TCP
+      - "9109:9109/tcp"
+    mem_limit: 256m
+
   loki:
     image: grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
     container_name: loki
