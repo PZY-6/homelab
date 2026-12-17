@@ -80,20 +80,55 @@ scrape_configs:
       - targets: ["192.168.1.150:12345"]
         labels: { instance: docker-host }
 
-  # Is it up from a user's point of view? HTTP probes through blackbox.
-  # Every service UI is added in phase 7.
+  # Is each service up from a user's point of view? HTTP probes through
+  # blackbox, to the same LAN address a user opens, on the app's no-login
+  # health endpoint ("/" where it has none). Redirects are followed.
+  # Labels (see GLOSSARY.md): instance = the machine, service = what's
+  # probed, container = the Docker container that answers (none for the
+  # Proxmox and truenas UIs, which aren't containers).
   - job_name: blackbox-http
     metrics_path: /probe
     params:
       module: [http_2xx]
     static_configs:
-      - targets:
-          - http://grafana:3000/api/health
+      # docker-host
+      - targets: ["http://192.168.1.150:8096/health"]
+        labels: { instance: docker-host, service: jellyfin, container: jellyfin }
+      - targets: ["http://192.168.1.150:2283/api/server/ping"]
+        labels: { instance: docker-host, service: immich, container: immich_server }
+      - targets: ["http://192.168.1.150:4533/ping"]
+        labels: { instance: docker-host, service: navidrome, container: navidrome }
+      - targets: ["http://192.168.1.150:8989/ping"]
+        labels: { instance: docker-host, service: sonarr, container: sonarr }
+      - targets: ["http://192.168.1.150:7878/ping"]
+        labels: { instance: docker-host, service: radarr, container: radarr }
+      - targets: ["http://192.168.1.150:8686/ping"]
+        labels: { instance: docker-host, service: lidarr, container: lidarr }
+      - targets: ["http://192.168.1.150:9696/ping"]
+        labels: { instance: docker-host, service: prowlarr, container: prowlarr }
+      - targets: ["http://192.168.1.150:8080/"]
+        labels: { instance: docker-host, service: qbittorrent, container: qbittorrent }
+      - targets: ["http://192.168.1.150:5030/health"]
+        labels: { instance: docker-host, service: slskd, container: slskd }
+      - targets: ["http://192.168.1.150:5055/api/v1/status"]
+        labels: { instance: docker-host, service: seerr, container: seerr }
+      - targets: ["http://192.168.1.150:8081/"]
+        labels: { instance: docker-host, service: metube, container: metube }
+      - targets: ["http://192.168.1.150:5001/"]
+        labels: { instance: docker-host, service: dockge, container: dockge }
+      # monitoring (over the stack network: Grafana is on this machine)
+      - targets: ["http://grafana:3000/api/health"]
+        labels: { instance: monitoring, service: grafana, container: grafana }
+      # Admin UIs of the other machines
+      - targets: ["http://192.168.1.200/"]
+        labels: { instance: truenas, service: truenas }
+      # Self-signed certificate: a target label __param_module overrides
+      # the job's module for this target only
+      - targets: ["https://192.168.1.100:8006/"]
+        labels: { instance: chromebox4, service: proxmox, __param_module: http_2xx_insecure }
     relabel_configs:
       - source_labels: [__address__]
         target_label: __param_target
-      - source_labels: [__param_target]
-        target_label: instance
       - target_label: __address__
         replacement: blackbox:9115
 
