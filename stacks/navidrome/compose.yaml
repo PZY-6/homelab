@@ -17,4 +17,7 @@ services:
       ND_MUSICFOLDER: /music
       ND_DATAFOLDER: /data
       ND_PORT: "4533"
+      # Prometheus metrics (library totals, scans, requests) on :4533/metrics,
+      # no auth (LAN/Tailscale only, like every exporter here)
+      ND_PROMETHEUS_ENABLED: "true"
     restart: unless-stopped
