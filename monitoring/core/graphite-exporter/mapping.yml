@@ -1,0 +1,133 @@
+# truenas (TrueNAS SCALE 25.04) pushes Netdata charts as Graphite lines:
+#   truenas.truenas.<chart type>.<chart name>.<dimension> <value> <time>
+# (Reporting → Exporters → Graphite: prefix "truenas", namespace "truenas",
+# update every 30 s). Only the paths matched below become Prometheus
+# metrics: the exporter runs with --graphite.mapping-strict-match, so the
+# rest (per-service, cgroup, NFS per-operation charts…) is dropped.
+# The first matching rule wins. Prometheus adds instance="truenas".
+#
+# Netdata already turns counters into per-second rates, so most values
+# are gauges in the chart's own unit (KiB/s, kilobit/s), not base units.
+# Where Netdata's separator between chart type and name is uncertain,
+# rules accept both "." and "_".
+mappings:
+  # CPU, percent busy: cpu="cpu" is the total, cpu0… are cores
+  - match: '^truenas\.truenas\.truenas_cpu_usage[._]cpu\.(cpu[0-9]*)$'
+    match_type: regex
+    name: truenas_cpu_usage_percent
+    labels:
+      cpu: "$1"
+
+  - match: '^truenas\.truenas\.cputemp[._]temperatures\.(cpu[0-9]*)$'
+    match_type: regex
+    name: truenas_cpu_temperature_celsius
+    labels:
+      sensor: "$1"
+
+  - match: '^truenas\.truenas\.system[._]load\.load(1|5|15)$'
+    match_type: regex
+    name: truenas_load
+    labels:
+      minutes: "$1"
+
+  - match: '^truenas\.truenas\.system[._]uptime\.uptime$'
+    match_type: regex
+    name: truenas_uptime_seconds
+
+  # RAM: total and available (Netdata sends no used/cache breakdown)
+  - match: '^truenas\.truenas\.truenas_meminfo[._](available|total)\.[^.]+$'
+    match_type: regex
+    name: truenas_memory_${1}_bytes
+
+  # ZFS ARC size, free and avail(able) memory, in bytes
+  - match: '^truenas\.truenas\.truenas_arcstats[._](size|free|avail)\.[^.]+$'
+    match_type: regex
+    name: truenas_arc_${1}_bytes
+
+  # ARC demand accesses per second, result = hit | mis(s) | read (all).
+  # Hit ratio: sum(result="hit") / sum(result="read"). Netdata's own
+  # *_p percentages arrive as 0 and are not mapped.
+  - match: '^truenas\.truenas\.truenas_arcstats[._]dd(hit|mis|read)\.[^.]+$'
+    match_type: regex
+    name: truenas_arc_demand_per_second
+    labels:
+      kind: data
+      result: "$1"
+  - match: '^truenas\.truenas\.truenas_arcstats[._]dm(hit|mis|read)\.[^.]+$'
+    match_type: regex
+    name: truenas_arc_demand_per_second
+    labels:
+      kind: metadata
+      result: "$1"
+
+  # Disks, by serial number. The chart name is TrueNAS' disk identifier,
+  # "{serial_lunid}<serial>_<wwn>" or "{serial}<serial>", with the braces
+  # possibly turned into "_".
+  - match: '^truenas\.truenas\.truenas_disk_stats[._](?:io[._])?[{_]serial(?:_lunid)?[}_]([A-Za-z0-9]+)[^.]*\.(reads|writes)$'
+    match_type: regex
+    name: truenas_disk_kibibytes_per_second
+    labels:
+      serial: "$1"
+      op: "$2"
+  - match: '^truenas\.truenas\.truenas_disk_stats[._]ops[._][{_]serial(?:_lunid)?[}_]([A-Za-z0-9]+)[^.]*\.(read|write)_ops$'
+    match_type: regex
+    name: truenas_disk_ops_per_second
+    labels:
+      serial: "$1"
+      op: "$2"
+  # Milliseconds busy per second: 1000 = 100 % utilised
+  - match: '^truenas\.truenas\.truenas_disk_stats[._]busy[._][{_]serial(?:_lunid)?[}_]([A-Za-z0-9]+)[^.]*\.busy$'
+    match_type: regex
+    name: truenas_disk_busy_milliseconds_per_second
+    labels:
+      serial: "$1"
+
+  - match: '^truenas\.truenas\.smart[._]log[._]smart[._]disktemp[._]([A-Za-z0-9]+)\.[^.]+$'
+    match_type: regex
+    name: truenas_disk_temperature_celsius
+    labels:
+      serial: "$1"
+
+  # Network, physical NICs (en*) and Tailscale; Docker's bridge is skipped.
+  # Netdata sends "sent" as a negative number.
+  - match: '^truenas\.truenas\.net\.(en[^.]+|tailscale0)\.(received|sent)$'
+    match_type: regex
+    name: truenas_network_kilobits_per_second
+    labels:
+      device: "$1"
+      direction: "$2"
+  - match: '^truenas\.truenas\.net[._]packets\.(en[^.]+|tailscale0)\.(received|sent|multicast)$'
+    match_type: regex
+    name: truenas_network_packets_per_second
+    labels:
+      device: "$1"
+      direction: "$2"
+  - match: '^truenas\.truenas\.net[._]drops\.(en[^.]+|tailscale0)\.(inbound|outbound)$'
+    match_type: regex
+    name: truenas_network_drops_per_second
+    labels:
+      device: "$1"
+      direction: "$2"
+  # 1 = link up
+  - match: '^truenas\.truenas\.net[._]carrier\.(en[^.]+)\.up$'
+    match_type: regex
+    name: truenas_network_carrier_up
+    labels:
+      device: "$1"
+  - match: '^truenas\.truenas\.net[._]speed\.(en[^.]+)\.speed$'
+    match_type: regex
+    name: truenas_network_speed_kilobits
+    labels:
+      device: "$1"
+
+  # NFS server (what docker-host uses)
+  - match: '^truenas\.truenas\.nfsd[._]io\.(read|write)$'
+    match_type: regex
+    name: truenas_nfs_kibibytes_per_second
+    labels:
+      op: "$1"
+  - match: '^truenas\.truenas\.nfsd[._]rpc\.(calls|bad_format|bad_auth)$'
+    match_type: regex
+    name: truenas_nfs_rpc_per_second
+    labels:
+      type: "$1"

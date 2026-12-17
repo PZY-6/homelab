@@ -81,14 +81,19 @@ services:
     mem_limit: 128m
 
   # truenas pushes its Netdata metrics here in Graphite format (Reporting →
-  # Exporters), and this turns them into Prometheus metrics. Phase 6
-  # inventory step: no mapping rules yet and Prometheus doesn't scrape it;
-  # read what arrives on :9108/metrics from inside the stack network.
+  # Exporters), and this turns them into Prometheus metrics. Only paths
+  # matched by graphite-exporter/mapping.yml are kept (strict match).
+  # Prometheus scrapes :9108 over the stack network.
   graphite-exporter:
     image: prom/graphite-exporter:v0.17.0@sha256:c1a266f63a84fd11048ab6ad1552a4c497b14522d02823925247698e41eeac2b
     container_name: graphite-exporter
     restart: unless-stopped
     <<: *logging
+    command:
+      - --graphite.mapping-config=/etc/graphite-exporter/mapping.yml
+      - --graphite.mapping-strict-match
+    volumes:
+      - ./graphite-exporter:/etc/graphite-exporter:ro
     ports:
       # Graphite plaintext ingest; Netdata sends over TCP
       - "9109:9109/tcp"
