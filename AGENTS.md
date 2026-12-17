@@ -16,7 +16,9 @@
 - Whenever an environment variable is added to a `compose.yaml`, always update the corresponding `.env.example` with placeholder values.
 
 ## Remote Diagnostics (SSH)
-- You have access to the target Ubuntu VM via the SSH alias `ssh homelab`.
+- **You are not on the homelab LAN.** `192.168.1.x` addresses don't answer from the agent's machine; reach the machines over Tailscale. Look up an address with `tailscale ip -4 <name>` (Tailscale names: `docker-host`, `monitoring`, `chromebox4`, `truenas-scale`) and only use it for local commands.
+- **Tailscale IPs are private:** never write them into the repo, commits, PR or issue text, or requests to outside services; mask them in output you show. Configs that run on the machines (e.g. Prometheus targets) keep using the LAN addresses.
+- You have access to the target Ubuntu VM via the SSH alias `ssh homelab`, and to the monitoring VM via `ssh monitoring`.
 - **Read-Only Policy:** Use `ssh homelab` strictly for diagnostics and inspection (e.g., `docker ps`, `docker logs`, `ls`, `cat`, `df -h`, `getent group video render`, checking `/mnt/` mounts or existing `/opt/stacks/` paths).
 **No Remote Mutations:** Never modify files, restart containers, create directories, or run `sudo` commands over SSH. All infrastructure changes must be made locally in this Git repository and deployed via the GitHub Actions workflow (`.github/workflows/deploy-stacks.yml`).
 

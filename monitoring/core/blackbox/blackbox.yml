@@ -5,6 +5,15 @@ modules:
     timeout: 5s
     http:
       preferred_ip_protocol: ip4
+  # Same, for self-signed certificates (Proxmox UI on :8006). Only the
+  # certificate check is skipped; the connection is still TLS.
+  http_2xx_insecure:
+    prober: http
+    timeout: 5s
+    http:
+      preferred_ip_protocol: ip4
+      tls_config:
+        insecure_skip_verify: true
   # The port accepts a TCP connection (e.g. truenas NFS)
   tcp_connect:
     prober: tcp
