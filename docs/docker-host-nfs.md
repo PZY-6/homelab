@@ -84,7 +84,7 @@ sudo journalctl -k -g 'nfs:' --since '-1h'
 **What to do:** bring **truenas** back, and leave **docker-host** alone in the meantime.
 
 - **Don't restart frozen services**, Docker or **docker-host** while **truenas** is down or still booting. Stopping kills the waiting processes and throws away the writes they were about to finish, and the restarted **service** just freezes again on the same share. A reboot of **docker-host** can also wait up to 10 minutes to unmount the shares.
-- Don't force-unmount (`umount -f` / `-l`) the shares.
+- Don't force-unmount (`umount -f` / `-l`) the shares, and don't stop or restart `mnt-data.mount` / `mnt-immich.mount`: Docker requires them, so that stops or restarts Docker and every **container** too.
 
 Once **truenas** serves NFS again, the frozen I/O carries on where it stopped and the **services** recover by themselves. Check:
 
@@ -105,11 +105,11 @@ Then open each **service**. Only if one is still stuck after the NAS is back, re
 systemctl status docker mnt-data.mount mnt-immich.mount
 ```
 
-- **Mounts `activating (mounting)`, Docker `inactive`:** the shares are still waiting for **truenas** (up to 10 minutes after boot), and Docker waits for them. Bring **truenas** up; if it answers in time, everything comes up by itself.
-- **Mounts `failed`, Docker `inactive`** with `Dependency failed for docker.service` in its log: the 10 minutes ran out. Docker is held back on purpose and nothing retries: continue below.
+- **Mounts `activating (mounting)`, Docker `inactive`:** the shares are still waiting for **truenas** (up to 10 minutes after boot), and Docker waits for them: `systemctl list-jobs` shows Docker's start job `waiting`. Bring **truenas** up; if it answers in time, everything comes up by itself.
+- **Mounts `failed`, Docker `inactive`** (not `failed`: it never ran) with `Dependency failed for docker.service` in its log: the 10 minutes ran out. Docker is held back on purpose and nothing retries: continue below.
 - **Mounts `active (mounted)` and Docker `active (running)`:** the shares aren't the problem; look at the **services** themselves.
 
-While Docker is held back, don't run `docker` commands: the socket starts Docker on demand, which starts the mounts again and hangs the command for up to 10 minutes while **truenas** is down.
+While Docker is held back, don't run `docker` commands, and don't merge stack or workflow changes to `main` (the deploy runs `docker` over SSH): the socket starts Docker on demand, which starts the mounts again and hangs for up to 10 minutes while **truenas** is down.
 
 **Once truenas serves NFS again:**
 
