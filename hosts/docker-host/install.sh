@@ -5,11 +5,12 @@
 #
 # Idempotent: safe to run any number of times, and it reports every step as
 # "changed" or "unchanged". It installs the units and drop-ins (such as
-# docker.service.d/, which makes Docker wait for the shares) and only
-# enables the mount units. It never edits /etc/fstab and never starts, stops or
-# restarts Docker or the mounts: the runbook (docs/docker-host-nfs.md) does
-# that. It never removes files either: a unit or drop-in deleted from the
-# repo stays installed until removed by hand.
+# docker.service.d/, which makes Docker wait for the shares), only enables
+# the mount units, and locks the bare mountpoint folders. It never edits
+# /etc/fstab and never starts, stops or restarts Docker or the mounts: the
+# runbook (docs/docker-host-nfs.md) does that. It never removes files or
+# folders either: a unit or drop-in deleted from the repo stays installed
+# until removed by hand, and a mountpoint with something in it is left alone.
 set -euo pipefail
 
 host_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -73,3 +74,51 @@ for unit in "${mounts[@]}"; do
     report changed "$unit enabled"
   fi
 done
+
+# 4. Lock each bare mountpoint folder (chattr +i, immutable) while its share
+#    isn't mounted. Nothing can then create files or folders in it, so a
+#    container started without its share (a manual `docker compose up`,
+#    anything bypassing Docker's wait for the mounts) fails loudly instead of
+#    writing downloads or media to docker-host's own disk. Mounting the share
+#    on top still works, and the share itself is unaffected: the flag is on
+#    the local folder underneath.
+#    - mounted: skipped with a warning. chattr would hit the share, not the
+#      folder underneath; run again with the share unmounted (see runbook).
+#    - not empty: refused. Whatever is in there was written while the share
+#      was missing and is looked at by hand, never deleted by this script.
+#    - missing: created empty, then locked (systemd would otherwise create it
+#      unlocked when mounting).
+#    "Mounted" is read from /proc/self/mountinfo rather than by stat'ing the
+#    folder, which would hang on a hard mount while truenas is down.
+refused=0
+for unit in "${mounts[@]}"; do
+  where="$(sed -n 's/^Where=//p' "$units_dir/$unit")"
+  if awk -v w="$where" '$5 == w { found = 1 } END { exit !found }' /proc/self/mountinfo; then
+    echo "warning: $where is mounted, not locked: unmount it and run again to lock it (see docs/docker-host-nfs.md)" >&2
+    report skipped "$where locked"
+    continue
+  fi
+  if [ ! -e "$where" ]; then
+    install -d -m 0755 -o root -g root "$where"
+  elif [ ! -d "$where" ] || [ -L "$where" ]; then
+    echo "$where is not a folder: fix it by hand (see docs/docker-host-nfs.md)" >&2
+    report refused "$where locked"
+    refused=1
+    continue
+  fi
+  if [ -n "$(find "$where" -mindepth 1 -maxdepth 1 -print -quit)" ]; then
+    echo "$where is not mounted but not empty: something wrote to docker-host's own disk. Look at it and clear it by hand, never with rm -rf (see docs/docker-host-nfs.md)" >&2
+    report refused "$where locked"
+    refused=1
+    continue
+  fi
+  flags="$(lsattr -d "$where" | awk '{ print $1 }')"
+  case "$flags" in
+    *i*) report unchanged "$where locked" ;;
+    *)
+      chattr +i "$where"
+      report changed "$where locked"
+      ;;
+  esac
+done
+[ "$refused" -eq 0 ] || exit 1
