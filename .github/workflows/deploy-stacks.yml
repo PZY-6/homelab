@@ -61,6 +61,41 @@ jobs:
           dir=stacks/monitoring-agent
           check alloy "$(image grafana/alloy)" validate /c/alloy/config.alloy
 
+      - name: Check host configs
+        # hosts/ is installed by hand on each machine (hosts/<machine>/install.sh)
+        # and is outside the deploy paths: it is checked here, never deployed.
+        # systemd-analyze verify exits non-zero on a unit name that doesn't
+        # match its mountpoint or a missing setting, but only warns about
+        # unknown keys and bad values, so any output naming the unit fails too.
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          units=(hosts/*/etc/systemd/system/*.mount)
+          scripts=(hosts/*/*.sh)
+          # An empty glob would check nothing and pass: treat it as an error
+          if [ "${#units[@]}" -eq 0 ] || [ "${#scripts[@]}" -eq 0 ]; then
+            echo "::error::No mount units or install scripts found under hosts/"
+            exit 1
+          fi
+          failed=0
+          for unit in "${units[@]}"; do
+            echo "::group::$unit"
+            status=0
+            out="$(systemd-analyze verify "$unit" 2>&1)" || status=$?
+            [ -z "$out" ] || printf '%s\n' "$out"
+            if [ "$status" -ne 0 ] || grep -qF "$(basename "$unit")" <<<"$out"; then
+              echo "::error file=$unit::systemd-analyze verify failed for $unit"
+              failed=1
+            else
+              echo "$unit: OK"
+            fi
+            echo "::endgroup::"
+          done
+          echo "::group::shellcheck"
+          shellcheck "${scripts[@]}" || failed=1
+          echo "::endgroup::"
+          exit "$failed"
+
   deploy:
     needs: validate
     # Never deploy from PRs (also keeps the Tailscale OIDC subject = refs/heads/main)

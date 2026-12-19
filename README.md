@@ -29,6 +29,7 @@ Proxmox VE (Asus Chromebox 4)
 ```
 
 - **Stacks:** `stacks/<service>/compose.yaml` is deployed to `/opt/stacks/<service>/` on `docker-host`; `monitoring/<stack>/` (compose file plus its config files) to `/opt/monitoring/<stack>/` on `monitoring`. Each VM is a separate deploy job, so one failing never blocks the other.
+- **Host config:** `hosts/<machine>/` holds a machine's own OS config (e.g. `docker-host`'s NFS mount units) and an idempotent `install.sh`, run by hand with sudo on that machine. CI validates it on PRs but never deploys it. See [docs/docker-host-nfs.md](docs/docker-host-nfs.md).
 - **Secrets:** `.env` files live only on the VM (gitignored). `.env.example` documents each variable.
 - **Data placement:** media, downloads and photo libraries live on TrueNAS (NFS). Databases (Postgres, and the arr apps' SQLite) stay on the VM's local disk, because databases on NFS are unsafe.
 - **Permissions:** apps that write to NFS run as uid/gid `568` (TrueNAS `apps`), the owner of the existing media.
@@ -38,7 +39,7 @@ Proxmox VE (Asus Chromebox 4)
 
 1. A change arrives as a PR, either from Renovate or written by hand.
 2. `validate` runs `docker compose config` on every stack in `stacks/` and `monitoring/`. It is a required check on `main`.
-3. Merging to `main` triggers `deploy`, but only when `stacks/**`, `monitoring/**` or the workflow changes. Both VMs are deployed on every run; unchanged stacks are left as they are. A stack whose config files changed (e.g. `prometheus.yml`) is restarted so it loads them. For the monitoring stack, `validate` also runs each tool's own config check (`promtool`, `amtool`, blackbox, Loki).
+3. Merging to `main` triggers `deploy`, but only when `stacks/**`, `monitoring/**` or the workflow changes. Both VMs are deployed on every run; unchanged stacks are left as they are. A stack whose config files changed (e.g. `prometheus.yml`) is restarted so it loads them. For the monitoring stack, `validate` also runs each tool's own config check (`promtool`, `amtool`, blackbox, Loki). `hosts/` gets `systemd-analyze verify` and `shellcheck`, and is never deployed.
 4. Rollback is `git revert <commit>`, which redeploys the previous version. Apps that migrate their database on upgrade (e.g. Navidrome) also need a database backup taken before the merge.
 
 ## Dependency updates (Renovate)

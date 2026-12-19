@@ -1,0 +1,45 @@
+# /mnt/immich: truenas's main/immich share (Immich photo library).
+# Installed by hosts/docker-host/install.sh. Runbook: docs/docker-host-nfs.md
+#
+# Replaces the old /etc/fstab line. systemd requires the unit name to match
+# the mountpoint: /mnt/immich -> mnt-immich.mount.
+
+[Unit]
+Description=NFS share main/immich from truenas
+Documentation=https://github.com/PZY-6/homelab/blob/main/docs/docker-host-nfs.md
+# Start only once the network is online (_netdev implies this too; spelled
+# out so it's visible). That alone isn't enough after a power cut, since
+# truenas may still be booting: retry and TimeoutSec below cover that.
+Wants=network-online.target
+After=network-online.target
+
+[Mount]
+# truenas by its LAN address, as the machines already use it
+What=192.168.1.200:/mnt/main/immich
+Where=/mnt/immich
+Type=nfs
+# rw:       Immich writes uploads, thumbnails and DB dumps here.
+# hard:     during a NAS outage, I/O waits until truenas is back, then carries
+#           on. The old soft,timeo=14 returned an I/O error after a few seconds and
+#           could leave half-written photo uploads.
+# _netdev:  a network mount (Type=nfs already implies it): ordered after
+#           network-online.target and remote-fs-pre.target.
+# nofail:   boot (remote-fs.target) doesn't wait for or fail on this mount:
+#           it isn't ordered before remote-fs.target. Whatever needs the
+#           share has to depend on it itself (Docker: see #39).
+# retry=10: mount.nfs keeps retrying for 10 minutes, matching TimeoutSec.
+#           Its default is 2 minutes, which would give up before truenas
+#           has finished booting.
+# Dropped on purpose: soft, timeo=14 (see hard).
+Options=rw,hard,_netdev,nofail,retry=10
+# Wait up to 10 minutes for truenas instead of systemd's default 90 s, which
+# gave up while truenas was still booting on 2026-12-19. It also bounds
+# unmounting: with truenas down, a shutdown of docker-host can wait up to
+# 10 minutes on this hard mount.
+# CI checks the unit with systemd-analyze verify, but Options= is passed to
+# mount.nfs as-is: a typo there is only caught when mounting.
+TimeoutSec=10min
+
+[Install]
+# Mounted at every boot, like the old fstab line (nofail: wanted, not required)
+WantedBy=remote-fs.target
