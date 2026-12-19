@@ -4,10 +4,12 @@
 #   sudo hosts/docker-host/install.sh
 #
 # Idempotent: safe to run any number of times, and it reports every step as
-# "changed" or "unchanged". It installs and enables units only. It never
-# edits /etc/fstab and never starts, stops or restarts Docker or the mounts:
-# the runbook (docs/docker-host-nfs.md) does that. It never removes files
-# either: a unit deleted from the repo stays installed until removed by hand.
+# "changed" or "unchanged". It installs the units and drop-ins (such as
+# docker.service.d/, which makes Docker wait for the shares) and enables the
+# mount units only. It never edits /etc/fstab and never starts, stops or
+# restarts Docker or the mounts: the runbook (docs/docker-host-nfs.md) does
+# that. It never removes files either: a unit or drop-in deleted from the
+# repo stays installed until removed by hand.
 set -euo pipefail
 
 host_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -39,8 +41,9 @@ for unit in "${mounts[@]}"; do
 done
 [ "$leftover" -eq 0 ] || exit 1
 
-# 1. Copy every file under etc/ to the same path under /etc, only when it
-#    differs, so an unchanged file keeps its timestamp and needs no reload.
+# 1. Copy every file under etc/ (units and drop-ins) to the same path under
+#    /etc, creating directories as needed, only when it differs, so an
+#    unchanged file keeps its timestamp and needs no reload.
 reload=0
 while IFS= read -r -d '' src; do
   dest="/etc/${src#"$host_dir/etc/"}"
@@ -53,7 +56,7 @@ while IFS= read -r -d '' src; do
   fi
 done < <(find "$host_dir/etc" -type f -print0 | sort -z)
 
-# 2. Reload systemd only when a unit file changed
+# 2. Reload systemd only when a unit or drop-in changed
 if [ "$reload" -eq 1 ]; then
   systemctl daemon-reload
   report changed "systemd reloaded"
