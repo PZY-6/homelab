@@ -14,6 +14,7 @@
 - Each service lives in `stacks/<service-name>/compose.yaml`.
 - Persistent container data on the server is stored in `/opt/stacks/<service-name>/`.
 - Whenever an environment variable is added to a `compose.yaml`, always update the corresponding `.env.example` with placeholder values.
+- A machine's own OS config (e.g. systemd units) lives in `hosts/<machine>/`, laid out like the target filesystem (`hosts/docker-host/etc/...` → `/etc/...`), with an idempotent `install.sh`. CI validates it (`systemd-analyze verify`, `shellcheck`) but never deploys it: the owner runs `install.sh` by hand with sudo. Keep `hosts/` out of the deploy workflow's `paths`.
 
 ## Remote Diagnostics (SSH)
 - **You are not on the homelab LAN.** `192.168.1.x` addresses don't answer from the agent's machine; reach the machines over Tailscale. Look up an address with `tailscale ip -4 <name>` (Tailscale names: `docker-host`, `monitoring`, `chromebox4`, `truenas-scale`) and only use it for local commands.

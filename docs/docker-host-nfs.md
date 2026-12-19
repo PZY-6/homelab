@@ -4,13 +4,15 @@
 
 | Mountpoint    | truenas export     | Unit               | Used by |
 |---------------|--------------------|--------------------|---------|
-| `/mnt/data`   | `/mnt/main/data`   | `mnt-data.mount`   | Jellyfin, Navidrome, the arr stack, MeTube |
+| `/mnt/data`   | `/mnt/main/data`   | `mnt-data.mount`   | Jellyfin, Navidrome, the arr services (Sonarr, Radarr, Lidarr, qBittorrent, slskd), MeTube |
 | `/mnt/immich` | `/mnt/main/immich` | `mnt-immich.mount` | Immich |
 
 The units live in [`hosts/docker-host/etc/systemd/system/`](../hosts/docker-host/etc/systemd/system/), with a comment explaining each option. In short:
 
 - They wait **up to 10 minutes** for **truenas** at boot, instead of systemd's default 90 s. On 2026-12-19, after two power cuts, **docker-host** booted faster than **truenas** and both mounts gave up for good.
-- They are **`hard`** mounts. During a NAS outage, I/O waits and then carries on; with the old `soft,timeo=14`, writes failed after about 1.4 s.
+- They are **`hard`** mounts. During a NAS outage, I/O waits and then carries on; with the old `soft,timeo=14`, writes failed with an I/O error after a few seconds.
+
+> **Until #39 lands, Docker doesn't wait for the shares.** After a boot where **truenas** was slow, Docker can start first. Its **containers** then bind-mount the empty local folders and keep using them even after the share mounts on top, so they write to **docker-host**'s own disk. After such a boot, restart every **container** that uses `/mnt` once `findmnt /mnt/data /mnt/immich` shows both shares.
 
 `hosts/` is never deployed by CI. Merging only runs the `validate` checks (`systemd-analyze verify`, `shellcheck`). Changes take effect when you run the install script by hand on **docker-host**:
 
@@ -42,9 +44,9 @@ Until this has been done, the shares come from two NFS lines in `/etc/fstab`. Al
    ```
    Delete only the two lines starting with `192.168.1.200:` (`/mnt/data` and `/mnt/immich`). **Leave the `/` and `/boot` lines alone.** A mistake there can stop **docker-host** from booting. Then check:
    ```bash
-   grep -c nfs /etc/fstab       # 0
+   awk '$1 !~ /^#/ && $3 ~ /^nfs/' /etc/fstab   # prints nothing
    ```
-4. **Run the install script.** On the first run everything is `changed`, and there must be no `warning` line (a warning means an fstab line is still there).
+4. **Run the install script.** On the first run everything is `changed`. If an fstab line for either share is still there, it stops without changing anything and says which one.
    ```bash
    sudo ~/homelab/hosts/docker-host/install.sh
    ```
@@ -60,7 +62,7 @@ Until this has been done, the shares come from two NFS lines in `/etc/fstab`. Al
    ```bash
    findmnt -t nfs,nfs4 -o TARGET,SOURCE,OPTIONS   # both shares, "hard", no "soft", no "timeo=14"
    systemctl is-enabled mnt-data.mount mnt-immich.mount   # enabled, enabled
-   grep -c nfs /etc/fstab                         # 0
+   awk '$1 !~ /^#/ && $3 ~ /^nfs/' /etc/fstab     # prints nothing
    docker ps --format 'table {{.Names}}\t{{.Status}}'      # everything Up, nothing restarting
    sudo ~/homelab/hosts/docker-host/install.sh    # every line "unchanged"
    ```
@@ -80,7 +82,7 @@ sudo journalctl -k -g 'nfs:' --since '-1h'
 
 **What to do:** bring **truenas** back, and leave **docker-host** alone in the meantime.
 
-- **Don't restart frozen services**, Docker or **docker-host** while **truenas** is down or still booting. A stop would hang on the same share, and restarting throws away writes that are waiting to finish.
+- **Don't restart frozen services**, Docker or **docker-host** while **truenas** is down or still booting. Stopping kills the waiting processes and throws away the writes they were about to finish, and the restarted **service** just freezes again on the same share. A reboot of **docker-host** can also wait up to 10 minutes to unmount the shares.
 - Don't force-unmount (`umount -f` / `-l`) the shares.
 
 Once **truenas** serves NFS again, the frozen I/O carries on where it stopped and the **services** recover by themselves. Check:

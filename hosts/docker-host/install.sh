@@ -6,13 +6,12 @@
 # Idempotent: safe to run any number of times, and it reports every step as
 # "changed" or "unchanged". It installs and enables units only. It never
 # edits /etc/fstab and never starts, stops or restarts Docker or the mounts:
-# the runbook (docs/docker-host-nfs.md) does that.
+# the runbook (docs/docker-host-nfs.md) does that. It never removes files
+# either: a unit deleted from the repo stays installed until removed by hand.
 set -euo pipefail
 
-here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-
-# Mount units to enable (each is also copied below, like every file in etc/)
-mounts=(mnt-data.mount mnt-immich.mount)
+host_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+units_dir="$host_dir/etc/systemd/system"
 
 report() { printf '%-9s %s\n' "$1" "$2"; }
 
@@ -21,11 +20,30 @@ if [ "$(id -u)" -ne 0 ]; then
   exit 1
 fi
 
+# Every mount unit in the repo gets enabled
+mounts=()
+for unit in "$units_dir"/*.mount; do
+  [ -e "$unit" ] && mounts+=("$(basename "$unit")")
+done
+
+# 0. Refuse while fstab still defines one of these mountpoints (read-only:
+#    the line is removed by hand, see the runbook's "Switching from fstab to
+#    the units"). Otherwise fstab and the unit would both define the mount.
+leftover=0
+for unit in "${mounts[@]}"; do
+  where="$(sed -n 's/^Where=//p' "$units_dir/$unit")"
+  if awk -v w="$where" '$1 !~ /^#/ && $2 == w { found = 1 } END { exit !found }' /etc/fstab; then
+    echo "/etc/fstab still has a line for $where: remove it by hand first (see docs/docker-host-nfs.md)" >&2
+    leftover=1
+  fi
+done
+[ "$leftover" -eq 0 ] || exit 1
+
 # 1. Copy every file under etc/ to the same path under /etc, only when it
 #    differs, so an unchanged file keeps its timestamp and needs no reload.
 reload=0
 while IFS= read -r -d '' src; do
-  dest="/etc/${src#"$here/etc/"}"
+  dest="/etc/${src#"$host_dir/etc/"}"
   if [ -f "$dest" ] && cmp -s "$src" "$dest"; then
     report unchanged "$dest"
   else
@@ -33,7 +51,7 @@ while IFS= read -r -d '' src; do
     report changed "$dest"
     reload=1
   fi
-done < <(find "$here/etc" -type f -print0 | sort -z)
+done < <(find "$host_dir/etc" -type f -print0 | sort -z)
 
 # 2. Reload systemd only when a unit file changed
 if [ "$reload" -eq 1 ]; then
@@ -50,15 +68,5 @@ for unit in "${mounts[@]}"; do
   else
     systemctl enable --quiet "$unit"
     report changed "$unit enabled"
-  fi
-done
-
-# Read-only check: an fstab line for the same mountpoint makes systemd
-# generate a second definition of the mount. The script never edits fstab;
-# remove the line by hand (runbook: "Switching from fstab to the units").
-for unit in "${mounts[@]}"; do
-  where="$(sed -n 's/^Where=//p' "$here/etc/systemd/system/$unit")"
-  if awk -v w="$where" '$1 !~ /^#/ && $2 == w { found = 1 } END { exit !found }' /etc/fstab; then
-    report warning "/etc/fstab still has a line for $where: remove it by hand (see docs/docker-host-nfs.md)"
   fi
 done

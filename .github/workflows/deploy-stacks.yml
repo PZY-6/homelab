@@ -70,8 +70,15 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
+          units=(hosts/*/etc/systemd/system/*.mount)
+          scripts=(hosts/*/*.sh)
+          # An empty glob would check nothing and pass: treat it as an error
+          if [ "${#units[@]}" -eq 0 ] || [ "${#scripts[@]}" -eq 0 ]; then
+            echo "::error::No mount units or install scripts found under hosts/"
+            exit 1
+          fi
           failed=0
-          for unit in hosts/*/etc/systemd/system/*.mount; do
+          for unit in "${units[@]}"; do
             echo "::group::$unit"
             status=0
             out="$(systemd-analyze verify "$unit" 2>&1)" || status=$?
@@ -85,7 +92,7 @@ jobs:
             echo "::endgroup::"
           done
           echo "::group::shellcheck"
-          shellcheck hosts/*/*.sh || failed=1
+          shellcheck "${scripts[@]}" || failed=1
           echo "::endgroup::"
           exit "$failed"
 
