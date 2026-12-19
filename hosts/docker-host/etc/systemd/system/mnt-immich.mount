@@ -26,7 +26,8 @@ Type=nfs
 #           network-online.target and remote-fs-pre.target.
 # nofail:   boot (remote-fs.target) doesn't wait for or fail on this mount:
 #           it isn't ordered before remote-fs.target. Whatever needs the
-#           share has to depend on it itself (Docker: see #39).
+#           share has to depend on it itself (Docker:
+#           docker.service.d/wait-for-nfs.conf).
 # retry=10: mount.nfs keeps retrying for 10 minutes, matching TimeoutSec.
 #           Its default is 2 minutes, which would give up before truenas
 #           has finished booting.
