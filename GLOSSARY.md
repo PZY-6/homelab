@@ -31,3 +31,17 @@ _Avoid_: app (fine in prose), stack, UI
 **container**:
 One running Docker container. A container belongs to at most one **service**: Immich's Postgres belongs to Immich, FlareSolverr to Prowlarr (it exists only for Prowlarr). The monitoring plumbing that collects and stores metrics and logs belongs to no service; Grafana, where people look at them, is a service.
 _Avoid_: service (when you mean a single container), app
+
+## Alerts
+
+**critical**:
+An alert that needs acting on now: it makes the phone ring and repeats until it's fixed.
+_Avoid_: error, page, urgent
+
+**warning**:
+An alert that needs acting on within days: it arrives silently.
+_Avoid_: info, minor, low
+
+**Watchdog**:
+The always-firing "monitoring is alive" alert, sent to an outside service that raises the alarm when it stops arriving. It catches the failures monitoring can't report itself, like **chromebox4** being down.
+_Avoid_: heartbeat (fine in prose), dead man's switch (fine in prose)
