@@ -24,7 +24,7 @@ sudo ~/homelab/hosts/docker-host/install.sh
 The script copies the unit files and the Docker drop-in into `/etc/systemd/system/` when they differ, reloads systemd if anything changed, enables the mount units, and locks each mountpoint folder:
 
 - **unmounted and empty:** locked (`unchanged` if it already is);
-- **mounted:** `skipped`, with a warning: locking only works on the folder underneath, so unmount the share and run the script again (see [Locking the mountpoints](#locking-the-mountpoints));
+- **mounted:** `skipped`, with a warning: the folder underneath can't be checked or locked while the share is on top. That's expected on every run once the mountpoints have been locked. If they never were, see [Locking the mountpoints](#locking-the-mountpoints);
 - **unmounted and not empty:** `refused`, and the script exits with an error. Something wrote to **docker-host**'s own disk: see [Docker started before its shares](#docker-started-before-its-shares). The script never deletes anything.
 
 It prints `changed`, `unchanged`, `skipped` or `refused` for each step. It never edits `/etc/fstab` and never starts or stops Docker or the mounts. Running it again when nothing has changed prints only `unchanged` (and the `skipped` warnings while the shares are mounted).
@@ -45,12 +45,13 @@ Until this has been done, the shares come from two NFS lines in `/etc/fstab`. Al
    If it says "target is busy", see what still uses the share with `sudo fuser -vm /mnt/data` and stop it. Don't use `umount -f` or `-l`.
 3. **Remove the stray empty folders under the mountpoints.** The boots of 2026-12-19 left empty folders (about 40K) on **docker-host**'s own disk, hidden under `/mnt/data`. The install script won't lock a mountpoint with anything in it. Only do this with both shares unmounted (step 2 printed nothing): on a mounted share, it would remove real empty folders on **truenas**.
    ```bash
-   findmnt /mnt/data; findmnt /mnt/immich                      # both print nothing: not mounted
-   sudo find /mnt/data /mnt/immich -mindepth 1 ! -type d       # prints nothing: no files, only folders
-   sudo find /mnt/data /mnt/immich -mindepth 1 -depth -type d -exec rmdir -v -- {} \;   # deepest first
-   sudo find /mnt/data /mnt/immich -mindepth 1                 # prints nothing: both empty
+   # Each command first checks that neither share is mounted, and does nothing if one is
+   unmounted() { ! findmnt /mnt/data >/dev/null && ! findmnt /mnt/immich >/dev/null || { echo "a share is still mounted: stop" >&2; return 1; }; }
+   unmounted && sudo find /mnt/data /mnt/immich -mindepth 1 ! -type d   # prints nothing: no files, only folders
+   unmounted && sudo find /mnt/data /mnt/immich -mindepth 1 -depth -type d -exec rmdir -v -- {} \;   # deepest first
+   unmounted && sudo find /mnt/data /mnt/immich -mindepth 1             # prints nothing: both empty
    ```
-   `rmdir` only removes empty folders, so it can't lose data. **Never use `rm -rf` under `/mnt`.** If the second command lists files, or `rmdir` says "Directory not empty", stop: something wrote there while a share was missing. Look at it (see [Docker started before its shares](#docker-started-before-its-shares)) before going on.
+   `rmdir` only removes empty folders, so it can't lose data. **Never use `rm -rf` under `/mnt`.** If `unmounted` says a share is still mounted, go back to step 2. If the first `find` lists files, or `rmdir` says "Directory not empty", stop: something wrote there while a share was missing. Look at it (see [Docker started before its shares](#docker-started-before-its-shares)) before going on.
 4. **Remove the two NFS lines from fstab by hand.** Keep a backup.
    ```bash
    sudo cp /etc/fstab /etc/fstab.bak-$(date +%F)
@@ -95,7 +96,7 @@ Until this has been done, the shares come from two NFS lines in `/etc/fstab`. Al
 
 ## Locking the mountpoints
 
-Do this if the switch above was done before the install script locked the mountpoints, or whenever it says `skipped` or `refused` for one of them. All **services** using the shares are down for a few minutes. Make sure **truenas** is up first.
+Do this once if the switch above was done before the install script locked the mountpoints (docker-host's was), and whenever the script says `refused` for one of them. A `skipped` on a normal run, with the shares mounted, needs nothing. All **services** using the shares are down for a few minutes. Make sure **truenas** is up first.
 
 1. Stop Docker, then both mounts (see "target is busy" in step 2 of [the switch](#switching-from-fstab-to-the-units-one-time)).
    ```bash
@@ -175,4 +176,4 @@ echo "$mnt_containers"            # check the list
 
 Whatever they wrote in the meantime stays on **docker-host**'s disk, hidden under the mountpoint. Don't delete it blind: look at it first with the share unmounted. Until it's cleared, the install script refuses to lock that mountpoint. Copy anything worth keeping somewhere safe (it goes back onto the share once mounted), then clear the rest by hand: the files one at a time, each one checked first, then the empty folders with `rmdir`. Never `rm -rf` under `/mnt`. Then lock the mountpoint again: [Locking the mountpoints](#locking-the-mountpoints).
 
-Once the mountpoints are locked, this can't happen again: a **container** started before its share can't create anything in the mountpoint, so it fails to start or its writes fail with "Operation not permitted".
+Once the mountpoints are locked, nothing can be written there any more: a **container** started before its share can't create anything in the mountpoint. It fails to start (when Docker has to create a missing bind-mount folder), or it starts with an empty `/mnt/...` folder and every write fails with "Operation not permitted". Either way, still restart it once the share is mounted, as above.
