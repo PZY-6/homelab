@@ -5,8 +5,8 @@
 #
 # Idempotent: safe to run any number of times, and it reports every step as
 # "changed" or "unchanged". It installs the units and drop-ins (such as
-# docker.service.d/, which makes Docker wait for the shares) and enables the
-# mount units only. It never edits /etc/fstab and never starts, stops or
+# docker.service.d/, which makes Docker wait for the shares) and only
+# enables the mount units. It never edits /etc/fstab and never starts, stops or
 # restarts Docker or the mounts: the runbook (docs/docker-host-nfs.md) does
 # that. It never removes files either: a unit or drop-in deleted from the
 # repo stays installed until removed by hand.

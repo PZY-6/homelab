@@ -78,49 +78,48 @@ jobs:
             exit 1
           fi
           failed=0
-          for unit in "${units[@]}"; do
-            echo "::group::$unit"
-            status=0
-            out="$(systemd-analyze verify "$unit" 2>&1)" || status=$?
+          # verify <file to report> <unit to verify> <names that mark a warning...>
+          verify() {
+            local file="$1" target="$2" status=0 out
+            shift 2
+            echo "::group::$file"
+            out="$(systemd-analyze verify "$target" 2>&1)" || status=$?
             [ -z "$out" ] || printf '%s\n' "$out"
-            if [ "$status" -ne 0 ] || grep -qF "$(basename "$unit")" <<<"$out"; then
-              echo "::error file=$unit::systemd-analyze verify failed for $unit"
+            local patterns=()
+            for name in "$@"; do patterns+=(-e "$name"); done
+            if [ "$status" -ne 0 ] || grep -qF "${patterns[@]}" <<<"$out"; then
+              echo "::error file=$file::systemd-analyze verify failed for $file"
               failed=1
             else
-              echo "$unit: OK"
+              echo "$file: OK"
             fi
             echo "::endgroup::"
+          }
+          for unit in "${units[@]}"; do
+            verify "$unit" "$unit" "$(basename "$unit")"
           done
           # Drop-ins extend a unit installed by a package (docker.service), which
           # isn't in the repo: verify each one on a copy of its machine's units
           # with a minimal stand-in for that unit. systemd-analyze picks up the
           # drop-in next to it and loads the mount units it requires.
           for conf in hosts/*/etc/systemd/system/*.service.d/*.conf; do
-            echo "::group::$conf"
-            sysdir="${conf%/*/*}"
-            unit="$(basename "$(dirname "$conf")" .d)"
+            base_unit="$(basename "$(dirname "$conf")" .d)"
             tmp="$(mktemp -d)"
-            cp -R "$sysdir/." "$tmp/"
-            [ -e "$tmp/$unit" ] || printf '[Service]\nExecStart=/bin/true\n' >"$tmp/$unit"
-            status=0
-            out="$(systemd-analyze verify "$tmp/$unit" 2>&1)" || status=$?
-            [ -z "$out" ] || printf '%s\n' "$out"
-            if [ "$status" -ne 0 ] || grep -qF -e "$(basename "$conf")" -e "$unit" <<<"$out"; then
-              echo "::error file=$conf::systemd-analyze verify failed for $conf"
-              failed=1
-            else
-              echo "$conf: OK"
-            fi
-            echo "::endgroup::"
+            cp -R "${conf%/*/*}/." "$tmp/"
+            [ -e "$tmp/$base_unit" ] || printf '[Service]\nExecStart=/bin/true\n' >"$tmp/$base_unit"
+            verify "$conf" "$tmp/$base_unit" "$(basename "$conf")" "$base_unit"
           done
-          # Docker must wait for every share (#39): each mount unit's Where= has
-          # to be in RequiresMountsFor= of a docker.service drop-in on its machine
+          # Policy for every machine with mount units, not just docker-host: its
+          # Docker must wait for every share (#39), so each mount unit's Where=
+          # has to be in RequiresMountsFor= of a docker.service drop-in next to
+          # it. This also fails when the drop-in is missing altogether.
           echo "::group::Docker waits for every mount"
           for unit in "${units[@]}"; do
             where="$(sed -n 's/^Where=//p' "$unit")"
             dropins=("${unit%/*}"/docker.service.d/*.conf)
-            if [ "${#dropins[@]}" -gt 0 ] &&
-              sed -n 's/^RequiresMountsFor=//p' "${dropins[@]}" | tr ' ' '\n' | grep -qxF "$where"; then
+            required=""
+            [ "${#dropins[@]}" -eq 0 ] || required="$(sed -n 's/^RequiresMountsFor=//p' "${dropins[@]}" | tr ' ' '\n')"
+            if grep -qxF "$where" <<<"$required"; then
               echo "$where: OK"
             else
               echo "::error file=$unit::$where is missing from RequiresMountsFor= in ${unit%/*}/docker.service.d/"

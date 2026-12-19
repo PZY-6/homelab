@@ -13,7 +13,7 @@ The units live in [`hosts/docker-host/etc/systemd/system/`](../hosts/docker-host
 - They are **`hard`** mounts. During a NAS outage, I/O waits and then carries on; with the old `soft,timeo=14`, writes failed with an I/O error after a few seconds.
 - **Docker starts only once both shares are mounted.** If **truenas** is still down after the 10 minutes, Docker stays down until you start it by hand: see [NAS down at boot](#nas-down-at-boot). No **container** ever starts against the empty local folder under a mountpoint. While Docker is held back, **docker-host** shows as `HostDown`, because node-exporter runs in Docker.
 
-`hosts/` is never deployed by CI. Merging only runs the `validate` checks (`systemd-analyze verify`, `shellcheck`). Changes take effect when you run the install script by hand on **docker-host**:
+`hosts/` is never deployed by CI. Merging only runs the `validate` checks: `systemd-analyze verify` on the units and the drop-in, a check that Docker waits for every mount unit, and `shellcheck`. Changes take effect when you run the install script by hand on **docker-host**:
 
 ```bash
 git clone https://github.com/PZY-6/homelab.git ~/homelab   # first time; later: git -C ~/homelab pull
@@ -133,9 +133,9 @@ Before the Docker drop-in was installed, Docker didn't wait for the shares: afte
 Restarting only the crash-looping ones isn't enough: once `findmnt /mnt/data && findmnt /mnt/immich` shows both shares, restart **every container** with a bind mount under `/mnt`:
 
 ```bash
-mnt_containers="$(docker ps -q | xargs docker inspect --format '{{.Name}}{{range .Mounts}} {{.Source}}{{end}}' | awk '/ \/mnt\//{print substr($1, 2)}')"
+mnt_containers="$(docker ps -q | xargs -r docker inspect --format '{{.Name}}{{range .Mounts}} {{.Source}}{{end}}' | awk '/ \/mnt\//{print substr($1, 2)}')"
 echo "$mnt_containers"            # check the list
-docker restart $mnt_containers
+[ -z "$mnt_containers" ] || docker restart $mnt_containers
 ```
 
 Whatever they wrote in the meantime stays on **docker-host**'s disk, hidden under the mountpoint. Don't delete it blind: look at it first with the share unmounted.
