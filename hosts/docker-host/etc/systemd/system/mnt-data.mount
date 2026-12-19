@@ -1,0 +1,42 @@
+# /mnt/data: truenas's main/data share (media, downloads).
+# Installed by hosts/docker-host/install.sh. Runbook: docs/docker-host-nfs.md
+#
+# Replaces the old /etc/fstab line. systemd requires the unit name to match
+# the mountpoint: /mnt/data -> mnt-data.mount.
+
+[Unit]
+Description=NFS share main/data from truenas
+Documentation=https://github.com/PZY-6/homelab/blob/main/docs/docker-host-nfs.md
+# Start only once the network is online (_netdev implies this too; spelled
+# out so it's visible). That alone isn't enough after a power cut, since
+# truenas may still be booting: retry and TimeoutSec below cover that.
+Wants=network-online.target
+After=network-online.target
+
+[Mount]
+# truenas by its LAN address, as the machines already use it
+What=192.168.1.200:/mnt/main/data
+Where=/mnt/data
+Type=nfs
+# rw:       services write media and downloads here.
+# hard:     during a NAS outage, I/O waits until truenas is back, then carries
+#           on. The old soft,timeo=14 returned an I/O error after ~1.4 s and
+#           could leave half-written downloads and imports.
+# _netdev:  a network mount: ordered after network-online.target and
+#           between remote-fs-pre.target and remote-fs.target.
+# nofail:   boot (remote-fs.target) doesn't wait for or fail on this mount.
+#           Whatever needs the share has to depend on it itself.
+# retry=10: mount.nfs keeps retrying for 10 minutes, matching TimeoutSec.
+#           Its default is 2 minutes, which would give up before truenas
+#           has finished booting.
+# Dropped on purpose: soft, timeo=14 (see hard), user (implied
+# noexec,nosuid,nodev and lets non-root users unmount), intr (ignored since
+# Linux 2.6.25).
+Options=rw,hard,_netdev,nofail,retry=10
+# Wait up to 10 minutes for truenas instead of systemd's default 90 s, which
+# gave up while truenas was still booting on 2026-12-19.
+TimeoutSec=10min
+
+[Install]
+# Mounted at every boot, like the old fstab line (nofail: wanted, not required)
+WantedBy=remote-fs.target
