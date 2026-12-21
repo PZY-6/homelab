@@ -1,7 +1,10 @@
 # Alert routing. Secret files, Telegram group and live checks: docs/alerting.md.
 route:
+  # Every rule carries a severity (rules/*.test.yml), so nothing should land here
   receiver: "null"
   group_by: [alertname, instance]
+  group_wait: 30s
+  group_interval: 5m
   routes:
     - matchers: [alertname="Watchdog"]
       receiver: healthchecks-ping
@@ -9,6 +12,31 @@ route:
       group_interval: 1m
       # Below group_interval: equal values skip every other tick (ping every 2m)
       repeat_interval: 30s
+    # The next Watchdog ping marks healthchecks.io up again, so repeating sooner would flap it
+    - matchers: [alertname="AlertmanagerNotificationsFailing"]
+      receiver: healthchecks-fail
+      group_wait: 0s
+      repeat_interval: 4h
+    - matchers: [severity="critical"]
+      receiver: telegram-critical
+      repeat_interval: 4h
+    - matchers: [severity="warning"]
+      receiver: telegram-warning
+      repeat_interval: 24h
+
+inhibit_rules:
+  # Watchdog and the delivery check also carry instance=monitoring but must never be hidden
+  - source_matchers: [alertname="HostDown"]
+    target_matchers: [alertname!~"HostDown|Watchdog|AlertmanagerNotificationsFailing"]
+    equal: [instance]
+  - source_matchers: [alertname="ServiceDown", service="nfs"]
+    target_matchers: [alertname="NASShareMissing"]
+  - source_matchers: [severity="critical"]
+    target_matchers: [severity="warning"]
+    equal: [alertname, instance]
+
+templates:
+  - "*.tmpl"
 
 receivers:
   - name: "null"
@@ -17,3 +45,22 @@ receivers:
       - url_file: /run/secrets/healthchecks_ping_url
         # A "resolved" ping would mark healthchecks.io up just as monitoring dies
         send_resolved: false
+  - name: healthchecks-fail
+    webhook_configs:
+      - url_file: /run/secrets/healthchecks_fail_url
+        send_resolved: false
+  - name: telegram-critical
+    telegram_configs:
+      - bot_token_file: /run/secrets/telegram_bot_token
+        chat_id_file: /run/secrets/telegram_chat_id
+        parse_mode: HTML
+        message: '{{ template "telegram.message" . }}'
+        send_resolved: true
+  - name: telegram-warning
+    telegram_configs:
+      - bot_token_file: /run/secrets/telegram_bot_token
+        chat_id_file: /run/secrets/telegram_chat_id
+        parse_mode: HTML
+        message: '{{ template "telegram.message" . }}'
+        send_resolved: true
+        disable_notifications: true
