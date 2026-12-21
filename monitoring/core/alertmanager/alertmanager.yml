@@ -1,6 +1,6 @@
 # Alert routing. Secret files, Telegram group and live checks: docs/alerting.md.
 route:
-  # Every rule carries a severity (rules/*.test.yml), so nothing should land here
+  # Rules always set severity: an alert without one is dropped here
   receiver: "null"
   group_by: [alertname, instance]
   group_wait: 30s
@@ -12,11 +12,9 @@ route:
       group_interval: 1m
       # Below group_interval: equal values skip every other tick (ping every 2m)
       repeat_interval: 30s
-    # The next Watchdog ping marks healthchecks.io up again, so repeating sooner would flap it
     - matchers: [alertname="AlertmanagerNotificationsFailing"]
       receiver: healthchecks-fail
       group_wait: 0s
-      repeat_interval: 4h
     - matchers: [severity="critical"]
       receiver: telegram-critical
       repeat_interval: 4h
@@ -29,7 +27,7 @@ inhibit_rules:
   - source_matchers: [alertname="HostDown"]
     target_matchers: [alertname!~"HostDown|Watchdog|AlertmanagerNotificationsFailing"]
     equal: [instance]
-  - source_matchers: [alertname="ServiceDown", service="nfs"]
+  - source_matchers: [alertname="ServiceDown", instance="truenas", service="nfs"]
     target_matchers: [alertname="NASShareMissing"]
   - source_matchers: [severity="critical"]
     target_matchers: [severity="warning"]

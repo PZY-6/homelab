@@ -28,9 +28,9 @@ tests:
   - name: AlertmanagerNotificationsFailing fires when Telegram deliveries fail
     interval: 1m
     input_series:
-      - series: 'alertmanager_notifications_failed_total{job="alertmanager", instance="monitoring", integration="telegram", receiver_name="telegram-critical", reason="clientError"}'
+      - series: 'alertmanager_notifications_failed_total{job="alertmanager", instance="monitoring", integration="telegram", reason="clientError"}'
         values: '0 0 0 1 1 1 1 1 1 1 1 1'
-      - series: 'alertmanager_notifications_failed_total{job="alertmanager", instance="monitoring", integration="webhook", receiver_name="healthchecks-ping", reason="other"}'
+      - series: 'alertmanager_notifications_failed_total{job="alertmanager", instance="monitoring", integration="webhook", reason="other"}'
         values: '0 5 10 15 20 25 30 35 40 45 50 55'
     alert_rule_test:
       - alertname: AlertmanagerNotificationsFailing
