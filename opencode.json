@@ -5,12 +5,12 @@
     "write": "allow",
     "bash": {
       "*": "allow",
-      "git status*": "allow",
-      "git diff*": "allow",
-      "git log*": "allow",
-      "ls *": "allow",
-      "cat *": "allow",
-      "rm -rf*": "ask",
+      "sudo *": "ask",
+      "rm *": "ask",
+      "docker volume rm*": "ask",
+      "git push*": "ask",
+      "gh * create*": "ask",
+      "curl *": "ask",
       "ssh *": "ask"
     }
   }
