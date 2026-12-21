@@ -1,5 +1,4 @@
-# Prometheus scrape config. Targets are added phase by phase (see the
-# monitoring plan); alert rules live in rules/, one file per area.
+# Prometheus scrape config; alert rules live in rules/, one file per area (docs/alerting.md).
 global:
   scrape_interval: 30s
   evaluation_interval: 30s

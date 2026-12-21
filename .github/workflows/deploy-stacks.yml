@@ -62,7 +62,6 @@ jobs:
           check alloy "$(image grafana/alloy)" validate /c/alloy/config.alloy
 
       - name: Test alert rules and routing
-        # Behaviour, not syntax: series in → alerts out (promtool), labels in → receiver out (amtool)
         run: |
           set -euo pipefail
           shopt -s nullglob
@@ -82,7 +81,6 @@ jobs:
             -c 'promtool test rules /c/prometheus/rules/*.test.yml' || failed=1
           echo "::endgroup::"
           echo "::group::amtool config routes test"
-          # Each line of routes.test: "<expected receivers> <label=value>..."; only an exact receiver match passes
           docker run --rm -v "$PWD/$dir:/c:ro" --entrypoint sh "$(image prom/alertmanager)" -c '
             failed=0
             while read -r receivers labels; do

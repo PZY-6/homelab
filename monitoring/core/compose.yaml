@@ -52,7 +52,7 @@ services:
       - "9093:9093"
     volumes:
       - ./alertmanager:/etc/alertmanager:ro
-      # Hand-made, never deployed: 65534:65534 (Alertmanager runs as nobody), files 0400 (#47)
+      # Hand-made on the VM, never deployed (docs/alerting.md)
       - ./secrets:/run/secrets:ro
       - alertmanager-data:/alertmanager
     mem_limit: 128m

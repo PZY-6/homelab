@@ -1,4 +1,4 @@
-# Alert routing. Secrets are files in the git-ignored ../secrets/, mounted at /run/secrets (how to create them: #47).
+# Alert routing. Secret files, Telegram group and live checks: docs/alerting.md.
 route:
   receiver: "null"
   group_by: [alertname, instance]
@@ -7,7 +7,8 @@ route:
       receiver: healthchecks-ping
       group_wait: 0s
       group_interval: 1m
-      repeat_interval: 1m
+      # Below group_interval: equal values skip every other tick (ping every 2m)
+      repeat_interval: 30s
 
 receivers:
   - name: "null"
