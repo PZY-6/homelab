@@ -1,0 +1,2 @@
+# Routing tests, run in CI by amtool: one case per line, "<expected receivers, comma-separated> <label=value>..."
+healthchecks-ping alertname=Watchdog severity=none instance=monitoring

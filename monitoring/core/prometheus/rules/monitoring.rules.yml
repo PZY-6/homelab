@@ -1,0 +1,12 @@
+groups:
+  - name: monitoring
+    rules:
+      # Routed only to healthchecks.io (alertmanager.yml); severity "none" keeps it out of the Telegram routes
+      - alert: Watchdog
+        expr: vector(1)
+        labels:
+          severity: none
+          instance: monitoring
+        annotations:
+          summary: Monitoring is alive
+          description: Always firing; healthchecks.io raises the alarm when it stops arriving.

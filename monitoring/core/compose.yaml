@@ -25,6 +25,8 @@ services:
       # Keep 30 days, but never more than 8 GB on the 32 GB disk
       - --storage.tsdb.retention.time=30d
       - --storage.tsdb.retention.size=8GB
+      # Links in alert messages must open from the phone, over Tailscale MagicDNS
+      - --web.external-url=http://monitoring:9090
     ports:
       - "9090:9090"
     extra_hosts:
@@ -45,10 +47,13 @@ services:
       - --storage.path=/alertmanager
       # Single instance: no high-availability cluster
       - --cluster.listen-address=
+      - --web.external-url=http://monitoring:9093
     ports:
       - "9093:9093"
     volumes:
       - ./alertmanager:/etc/alertmanager:ro
+      # Hand-made, never deployed: 65534:65534 (Alertmanager runs as nobody), files 0400 (#47)
+      - ./secrets:/run/secrets:ro
       - alertmanager-data:/alertmanager
     mem_limit: 128m
 
