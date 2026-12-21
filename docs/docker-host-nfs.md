@@ -7,7 +7,7 @@
 | `/mnt/data`   | `/mnt/main/data`   | `mnt-data.mount`   | Jellyfin, Navidrome, the arr services (Sonarr, Radarr, Lidarr, qBittorrent, slskd), MeTube |
 | `/mnt/immich` | `/mnt/main/immich` | `mnt-immich.mount` | Immich |
 
-The units live in [`hosts/docker-host/etc/systemd/system/`](../hosts/docker-host/etc/systemd/system/), with a comment explaining each option, next to a drop-in for Docker (`docker.service.d/wait-for-nfs.conf`). In short:
+The units live in [`hosts/docker-host/etc/systemd/system/`](../hosts/docker-host/etc/systemd/system/), next to a drop-in for Docker (`docker.service.d/wait-for-nfs.conf`). [Why these options](#why-these-options) explains each setting. In short:
 
 - They wait **up to 10 minutes** for **truenas** at boot, instead of systemd's default 90 s. On 2026-12-19, after two power cuts, **docker-host** booted faster than **truenas** and both mounts gave up for good.
 - They are **`hard`** mounts. During a NAS outage, I/O waits and then carries on; with the old `soft,timeo=14`, writes failed with an I/O error after a few seconds.
@@ -28,6 +28,46 @@ The script copies the unit files and the Docker drop-in into `/etc/systemd/syste
 - **unmounted and not empty:** `refused`, and the script exits with an error. Something wrote to **docker-host**'s own disk: see [Docker started before its shares](#docker-started-before-its-shares). The script never deletes anything.
 
 It prints `changed`, `unchanged`, `skipped` or `refused` for each step. It never edits `/etc/fstab` and never starts or stops Docker or the mounts. Running it again when nothing has changed prints only `unchanged` (and the `skipped` warnings while the shares are mounted).
+
+## Why these options
+
+Read this before "simplifying" the units: most of these settings are what keeps the 2026-12-19 failure from happening again.
+
+**Mount units** (`mnt-data.mount`, `mnt-immich.mount`). They replace the old fstab lines. systemd requires the unit name to match the mountpoint (`/mnt/data` → `mnt-data.mount`).
+
+| Setting | Why |
+|---|---|
+| `Wants=`/`After=network-online.target` | Mount only once the network is up. `_netdev` implies this too; it's spelled out so it's visible. It isn't enough after a power cut, since **truenas** may still be booting: `retry` and `TimeoutSec` cover that. |
+| `What=192.168.1.200:…` | **truenas** by its LAN address, as the machines already use it. |
+| `rw` | **Services** write media, downloads, photo uploads, thumbnails and DB dumps here. |
+| `hard` | During a NAS outage, I/O waits until **truenas** is back, then carries on. The old `soft,timeo=14` returned an I/O error after a few seconds and could leave half-written downloads, imports and uploads. |
+| `_netdev` | A network mount (`Type=nfs` implies it): ordered after `network-online.target` and `remote-fs-pre.target`. |
+| `nofail` | Boot (`remote-fs.target`) doesn't wait for or fail on the mount: it isn't ordered before `remote-fs.target`. Whatever needs the share depends on it itself (Docker: the drop-in below). |
+| `retry=10` | mount.nfs keeps retrying for 10 minutes, matching `TimeoutSec`. Its default is 2 minutes, which ends before **truenas** has finished booting. |
+| `TimeoutSec=10min` | Wait up to 10 minutes for **truenas** instead of systemd's default 90 s, which gave up while **truenas** was still booting. It also bounds unmounting: with **truenas** down, a shutdown of **docker-host** can wait up to 10 minutes on a `hard` mount. |
+| `WantedBy=remote-fs.target` | Mounted at every boot, like the old fstab lines (with `nofail`: wanted, not required). |
+
+Dropped on purpose: `soft` and `timeo=14` (see `hard`), `user` (it implied `noexec,nosuid,nodev` and let non-root users unmount), `intr` (ignored since Linux 2.6.25).
+
+CI checks the units with `systemd-analyze verify`, but `Options=` is passed to mount.nfs as-is: a typo there only shows when mounting.
+
+**Docker drop-in** (`docker.service.d/wait-for-nfs.conf`). **Containers** bind-mount folders under `/mnt`. If Docker starts before a share is mounted, they get the empty local folder and keep using it even after the share mounts on top, writing to **docker-host**'s own disk. `RequiresMountsFor=/mnt/data /mnt/immich` adds `Requires=` and `After=` on both mount units:
+
+- At boot Docker waits for both mounts, up to their `TimeoutSec`. If either fails, Docker's start job fails (`Dependency failed for docker.service`) and the unit stays `inactive`, not `failed`: it never ran, so `Restart=always` doesn't apply. Nothing retries: a NAS still down after 10 minutes needs a human ([NAS down at boot](#nas-down-at-boot)).
+- At shutdown Docker stops before the shares are unmounted. Stopping or restarting a mount by hand stops or restarts Docker too.
+- `docker.socket` keeps listening: any `docker` client (a command, a deploy) starts Docker, and with it both mounts again.
+- Accepted consequence: node-exporter runs in Docker, so while Docker is held back **docker-host** shows as `HostDown`, even though it's up and SSH works.
+
+CI checks that every mount unit's `Where=` is listed in `RequiresMountsFor=`, so a new share can't be added without Docker waiting for it.
+
+**Install script** (`install.sh`).
+
+- **fstab:** it refuses to run while fstab still defines one of the mountpoints, since fstab and the unit would both define the mount. The line is removed by hand (see the switch below).
+- **Never deletes anything:** a unit or drop-in deleted from the repo stays installed until removed by hand.
+- **Locking:** `chattr +i` is set on the local folder underneath the mountpoint, so mounting on top still works and the share is unaffected.
+  - A missing mountpoint is created and locked; systemd would otherwise create it unlocked when mounting.
+  - "Mounted" is read from `/proc/self/mountinfo`, because `stat` on the folder hangs on a `hard` mount while **truenas** is down.
+  - A `refused` comes after the units are installed and enabled. That's safe: those steps are idempotent, so a rerun once the folder is fixed carries on.
 
 ## Switching from fstab to the units (one time)
 
@@ -61,7 +101,7 @@ Until this has been done, the shares come from two NFS lines in `/etc/fstab`. Al
    ```bash
    awk '$1 !~ /^#/ && $3 ~ /^nfs/' /etc/fstab   # prints nothing
    ```
-5. **Run the install script.** On the first run everything is `changed`, including `/mnt/data locked` and `/mnt/immich locked`. If an fstab line for either share is still there, it stops without changing anything and says which one. If a mountpoint isn't empty, it says `refused`: go back to step 3.
+5. **Run the install script.** On the first run everything after the fstab check is `changed`, including `/mnt/data locked` and `/mnt/immich locked`. If an fstab line for either share is still there, it stops without changing anything and says which one. If a mountpoint isn't empty, it says `refused`: go back to step 3.
    ```bash
    sudo ~/homelab/hosts/docker-host/install.sh
    ```
@@ -135,13 +175,15 @@ Then open each **service**. Only if one is still stuck after the NAS is back, re
 
 ## NAS down at boot
 
-**What you see.** `HostDown` for **docker-host** and every **service** down, but SSH to **docker-host** works. Start here:
+**What you see.** `HostDown` for **docker-host** and every **service** down.
+
+If SSH to **docker-host** doesn't answer, **docker-host** itself is down, not just Docker: check VM 100 on **chromebox4** in Proxmox. If SSH works, start here:
 
 ```bash
 systemctl status docker mnt-data.mount mnt-immich.mount
 ```
 
-- **Mounts `activating (mounting)`, Docker `inactive`:** the shares are still waiting for **truenas** (up to 10 minutes after boot), and Docker waits for them: `systemctl list-jobs` shows Docker's start job `waiting`. Bring **truenas** up; if it answers in time, everything comes up by itself.
+- **Mounts `activating (mounting)`, Docker `inactive`:** the shares are still waiting for **truenas** (up to 10 minutes after boot), and Docker waits for them: `systemctl list-jobs` shows Docker's start job `waiting`. Boot hasn't finished either: `multi-user.target` waits for Docker, so `systemctl is-system-running` says `starting` (SSH is up anyway). Bring **truenas** up; if it answers in time, everything comes up by itself.
 - **Mounts `failed`, Docker `inactive`** (not `failed`: it never ran) with `Dependency failed for docker.service` in its log: the 10 minutes ran out. Docker is held back on purpose and nothing retries: continue below.
 - **Mounts `active (mounted)` and Docker `active (running)`:** the shares aren't the problem; look at the **services** themselves.
 

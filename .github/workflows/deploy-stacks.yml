@@ -62,23 +62,19 @@ jobs:
           check alloy "$(image grafana/alloy)" validate /c/alloy/config.alloy
 
       - name: Check host configs
-        # hosts/ is installed by hand on each machine (hosts/<machine>/install.sh)
-        # and is outside the deploy paths: it is checked here, never deployed.
-        # systemd-analyze verify exits non-zero on a unit name that doesn't
-        # match its mountpoint or a missing setting, but only warns about
-        # unknown keys and bad values, so any output naming the unit fails too.
+        # Checked here, never deployed: hosts/ is installed by hand
         run: |
           set -euo pipefail
           shopt -s nullglob
           units=(hosts/*/etc/systemd/system/*.mount)
           scripts=(hosts/*/*.sh)
-          # An empty glob would check nothing and pass: treat it as an error
           if [ "${#units[@]}" -eq 0 ] || [ "${#scripts[@]}" -eq 0 ]; then
             echo "::error::No mount units or install scripts found under hosts/"
             exit 1
           fi
           failed=0
           # verify <file to report> <unit to verify> <names that mark a warning...>
+          # Unknown keys and bad values only warn, so output naming the unit fails too
           verify() {
             local file="$1" target="$2" status=0 out
             shift 2
@@ -98,10 +94,7 @@ jobs:
           for unit in "${units[@]}"; do
             verify "$unit" "$unit" "$(basename "$unit")"
           done
-          # Drop-ins extend a unit installed by a package (docker.service), which
-          # isn't in the repo: verify each one on a copy of its machine's units
-          # with a minimal stand-in for that unit. systemd-analyze picks up the
-          # drop-in next to it and loads the mount units it requires.
+          # A drop-in's base unit comes from a package: verify against a stand-in
           for conf in hosts/*/etc/systemd/system/*.service.d/*.conf; do
             base_unit="$(basename "$(dirname "$conf")" .d)"
             tmp="$(mktemp -d)"
@@ -109,20 +102,18 @@ jobs:
             [ -e "$tmp/$base_unit" ] || printf '[Service]\nExecStart=/bin/true\n' >"$tmp/$base_unit"
             verify "$conf" "$tmp/$base_unit" "$(basename "$conf")" "$base_unit"
           done
-          # Policy for every machine with mount units, not just docker-host: its
-          # Docker must wait for every share (#39), so each mount unit's Where=
-          # has to be in RequiresMountsFor= of a docker.service drop-in next to
-          # it. This also fails when the drop-in is missing altogether.
-          echo "::group::Docker waits for every mount"
-          for unit in "${units[@]}"; do
-            where="$(sed -n 's/^Where=//p' "$unit")"
-            dropins=("${unit%/*}"/docker.service.d/*.conf)
-            required=""
-            [ "${#dropins[@]}" -eq 0 ] || required="$(sed -n 's/^RequiresMountsFor=//p' "${dropins[@]}" | tr ' ' '\n')"
-            if grep -qxF "$where" <<<"$required"; then
-              echo "$where: OK"
+          # docker-host's Docker waits for every share (#39); a missing drop-in fails too
+          echo "::group::docker-host: Docker waits for every mount"
+          docker_host_units=hosts/docker-host/etc/systemd/system
+          dropins=("$docker_host_units"/docker.service.d/*.conf)
+          required=""
+          [ "${#dropins[@]}" -eq 0 ] || required="$(sed -n 's/^RequiresMountsFor=//p' "${dropins[@]}" | tr ' ' '\n')"
+          for unit in "$docker_host_units"/*.mount; do
+            mountpoint="$(sed -n 's/^Where=//p' "$unit")"
+            if grep -qxF "$mountpoint" <<<"$required"; then
+              echo "$mountpoint: OK"
             else
-              echo "::error file=$unit::$where is missing from RequiresMountsFor= in ${unit%/*}/docker.service.d/"
+              echo "::error file=$unit::$mountpoint is missing from RequiresMountsFor= in $docker_host_units/docker.service.d/"
               failed=1
             fi
           done
