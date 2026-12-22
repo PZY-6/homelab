@@ -77,6 +77,13 @@ Matcher `errors-to-telegram`: match severity `error` only, any type, target `tel
 
 A failed delivery here only shows in the Proxmox task log: `AlertmanagerNotificationsFailing` doesn't see it.
 
+## Resource and coverage warnings
+
+- `MemoryPressure` skips **chromebox4**: its two VMs get 13 of its 15.5 GB and QEMU keeps all of it resident, so it sits at 6 to 15 % available (9.4 % on average over a week in December 2026) without anything being wrong. The VMs' own `MemoryPressure` covers what their services run out of.
+- `PrometheusStorageNearCap` compares blocks + head chunks + WAL (what the size cap counts) to the configured cap, read from `prometheus_tsdb_retention_limit_bytes`, so it follows a change of `--storage.tsdb.retention.size`.
+- Loki has no size cap, only 14 days of retention: its disk use is covered by `DiskFull` on **monitoring**'s `/`.
+- `GuestNotBackedUp` reads Proxmox's count of guests not covered by any backup job; it's 0 when every VM is in a job.
+
 ## Tests
 
 - `prometheus/rules/<area>.rules.yml` each need an `<area>.test.yml` beside them (promtool); CI fails a rules file without one.

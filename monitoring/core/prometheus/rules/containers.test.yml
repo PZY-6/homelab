@@ -1,0 +1,44 @@
+rule_files:
+  - containers.rules.yml
+
+evaluation_interval: 30s
+
+tests:
+  - name: ContainerRestartLoop fires at 4 restarts in 15m, not at 3, and clears as they age out
+    interval: 1m
+    input_series:
+      # Restarts at 2m, 3m, 4m and 5m
+      - series: 'container_start_time_seconds{job="cadvisor", instance="docker-host", id="/system.slice/docker-a.scope", name="jellyfin", container="jellyfin", service="jellyfin"}'
+        values: '100 100 200 300 400 500x20'
+      # Only 3 restarts, ever
+      - series: 'container_start_time_seconds{job="cadvisor", instance="docker-host", id="/system.slice/docker-b.scope", name="sonarr", container="sonarr", service="sonarr"}'
+        values: '100 200 300 400x20'
+    alert_rule_test:
+      - alertname: ContainerRestartLoop
+        eval_time: 4m
+        exp_alerts: []
+      - alertname: ContainerRestartLoop
+        eval_time: 5m
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              instance: docker-host
+              container: jellyfin
+              service: jellyfin
+            exp_annotations:
+              summary: jellyfin is restarting in a loop
+              description: It has restarted 4 times in 15 minutes.
+      - alertname: ContainerRestartLoop
+        eval_time: 15m
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              instance: docker-host
+              container: jellyfin
+              service: jellyfin
+            exp_annotations:
+              summary: jellyfin is restarting in a loop
+              description: It has restarted 4 times in 15 minutes.
+      - alertname: ContainerRestartLoop
+        eval_time: 16m
+        exp_alerts: []

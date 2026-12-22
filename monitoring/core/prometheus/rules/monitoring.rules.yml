@@ -19,3 +19,27 @@ groups:
         annotations:
           summary: Alertmanager can't deliver to Telegram
           description: Telegram notifications are failing; check the bot token and chat ID in the secrets folder on monitoring.
+
+      # The size cap counts blocks, head chunks and WAL; Loki exports its own WAL size under the same name
+      - alert: PrometheusStorageNearCap
+        expr: |
+          (
+            prometheus_tsdb_storage_blocks_bytes{job="prometheus"}
+            + prometheus_tsdb_head_chunks_storage_size_bytes{job="prometheus"}
+            + prometheus_tsdb_wal_storage_size_bytes{job="prometheus"}
+          ) / (prometheus_tsdb_retention_limit_bytes{job="prometheus"} > 0) > 0.8
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: Prometheus storage is near its cap
+          description: It has used {{ $value | humanizePercentage }} of its size cap for an hour; old metrics will be dropped before 30 days.
+
+      # graphite-exporter itself being down is TargetDown's job
+      - alert: TrueNASMetricsStale
+        expr: time() - graphite_last_processed_timestamp_seconds{job="truenas"} > 600
+        labels:
+          severity: warning
+        annotations:
+          summary: truenas stopped pushing metrics
+          description: Nothing has arrived from truenas for {{ $value | humanizeDuration }}; check Reporting → Exporters on truenas.
