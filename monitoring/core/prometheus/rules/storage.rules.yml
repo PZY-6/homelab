@@ -54,7 +54,7 @@ groups:
           summary: "local-lvm on {{ $labels.instance }} is {{ $value | humanizePercentage }} full"
           description: "Proxmox storage local-lvm is {{ $value | humanizePercentage }} full; VM disks can't write once it fills."
 
-      # Labels trimmed to absent()'s so both cases look alike; hidden by HostDown docker-host or truenas's NFS probe failing (alertmanager.yml)
+      # Labels trimmed to absent()'s so both cases look alike
       - alert: NASShareMissing
         expr: |
           max by (instance, mountpoint) (node_filesystem_device_error{instance="docker-host", mountpoint=~"/mnt/data|/mnt/immich"}) == 1

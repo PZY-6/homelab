@@ -45,7 +45,7 @@ After changing a file, restart Alertmanager (`docker restart alertmanager`) so n
 | `severity=warning` | Telegram, silent | every 24 h |
 
 - One message per `alertname` + machine, about 30 s after the first alert fires; Telegram also gets a ✅ resolved message.
-- Hidden while the cause is alerting: everything else on a machine while its `HostDown` fires (except the Watchdog and the delivery check), `NASShareMissing` while truenas's NFS probe is down, and a warning while the critical with the same name and machine fires.
+- Hidden while the cause is alerting: everything else on a machine while its `HostDown` fires (except the Watchdog and the delivery check), docker-host's `NASShareMissing` and `HostDown` while truenas's NFS probe is down (Docker waits for the shares at boot), and a warning while the critical with the same name, machine and file system fires.
 - After a `/fail` ping, the next Watchdog ping turns the check green again within a minute: expect one "down" and one "up" message from healthchecks.io.
 
 ## Proxmox job errors
@@ -142,6 +142,6 @@ A failed delivery here only shows in the Proxmox task log: `AlertmanagerNotifica
   ```
 
 - Storage, during the [NAS down at boot](docker-host-nfs.md#nas-down-at-boot) test, the alerts arrive in this order:
-  1. `ServiceDown` nfs on truenas while truenas is down, with no `NASShareMissing`;
+  1. `ServiceDown` nfs on truenas while truenas's NFS is down, with no `NASShareMissing` and no `HostDown` docker-host;
   2. `HostDown` docker-host once truenas is back but Docker is still waiting for its manual start.
 - Proxmox: the **Test** button on the `telegram` target delivers a message (it skips the matchers). A backup to a missing storage checks the matcher end to end.
