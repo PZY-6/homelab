@@ -1,8 +1,19 @@
-# Alert routing. Until the Telegram receiver arrives (phase 8), alerts are
-# visible in the Alertmanager and Grafana UIs but not sent anywhere.
+# Alert routing. Secret files, Telegram group and live checks: docs/alerting.md.
 route:
   receiver: "null"
   group_by: [alertname, instance]
+  routes:
+    - matchers: [alertname="Watchdog"]
+      receiver: healthchecks-ping
+      group_wait: 0s
+      group_interval: 1m
+      # Below group_interval: equal values skip every other tick (ping every 2m)
+      repeat_interval: 30s
 
 receivers:
   - name: "null"
+  - name: healthchecks-ping
+    webhook_configs:
+      - url_file: /run/secrets/healthchecks_ping_url
+        # A "resolved" ping would mark healthchecks.io up just as monitoring dies
+        send_resolved: false

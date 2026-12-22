@@ -1,8 +1,11 @@
-# Prometheus scrape config. Targets are added phase by phase (see the
-# monitoring plan); alert rules arrive with alerting (phase 8).
+# Prometheus scrape config; alert rules live in rules/, one file per area (docs/alerting.md).
 global:
   scrape_interval: 30s
   evaluation_interval: 30s
+
+# *.test.yml files next to the rules are promtool tests, never loaded
+rule_files:
+  - rules/*.rules.yml
 
 alerting:
   alertmanagers:

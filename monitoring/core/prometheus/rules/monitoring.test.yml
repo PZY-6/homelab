@@ -1,0 +1,27 @@
+rule_files:
+  - monitoring.rules.yml
+
+evaluation_interval: 30s
+
+tests:
+  - name: Watchdog always fires, with no input series at all
+    interval: 30s
+    alert_rule_test:
+      - alertname: Watchdog
+        eval_time: 0s
+        exp_alerts:
+          - exp_labels:
+              severity: none
+              instance: monitoring
+            exp_annotations:
+              summary: Monitoring is alive
+              description: Always firing; healthchecks.io raises the alarm when it stops arriving.
+      - alertname: Watchdog
+        eval_time: 1d
+        exp_alerts:
+          - exp_labels:
+              severity: none
+              instance: monitoring
+            exp_annotations:
+              summary: Monitoring is alive
+              description: Always firing; healthchecks.io raises the alarm when it stops arriving.
