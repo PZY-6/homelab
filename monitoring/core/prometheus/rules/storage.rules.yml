@@ -1,12 +1,21 @@
 groups:
   - name: storage
     rules:
-      # Each critical/warning pair shares its alertname, so the critical hides the warning (alertmanager.yml)
-      - alert: DiskFull
+      - record: mountpoint:node_filesystem_used:ratio
         expr: |
           1 - node_filesystem_avail_bytes{job="node", fstype!~"tmpfs|vfat|fuse.*|nfs.*", mountpoint!~"/boot(/.*)?"}
             / node_filesystem_size_bytes{job="node", fstype!~"tmpfs|vfat|fuse.*|nfs.*", mountpoint!~"/boot(/.*)?"}
-          > 0.9
+
+      # 8037493529168 = pool main's used + avail; rerun `zfs list -Hp -o used,avail main` on truenas when disks change
+      - record: pool:truenas_pool_used:ratio
+        expr: 1 - max(node_filesystem_avail_bytes{instance="docker-host", mountpoint="/mnt/data"}) / 8037493529168
+        labels:
+          instance: truenas
+          pool: main
+
+      # Each critical/warning pair shares its alertname, so the critical hides the warning (alertmanager.yml)
+      - alert: DiskFull
+        expr: mountpoint:node_filesystem_used:ratio > 0.9
         for: 5m
         labels:
           severity: critical
@@ -14,31 +23,24 @@ groups:
           summary: "{{ $labels.mountpoint }} on {{ $labels.instance }} is {{ $value | humanizePercentage }} full"
           description: "{{ $labels.mountpoint }} is {{ $value | humanizePercentage }} full."
       - alert: DiskFull
-        expr: |
-          1 - node_filesystem_avail_bytes{job="node", fstype!~"tmpfs|vfat|fuse.*|nfs.*", mountpoint!~"/boot(/.*)?"}
-            / node_filesystem_size_bytes{job="node", fstype!~"tmpfs|vfat|fuse.*|nfs.*", mountpoint!~"/boot(/.*)?"}
-          > 0.8
+        expr: mountpoint:node_filesystem_used:ratio > 0.8
         for: 5m
         labels:
           severity: warning
         annotations: *disk_annotations
 
-      # 8037493529168 = pool main's used + avail; rerun `zfs list -Hp -o used,avail main` on truenas when disks change
-      - alert: NASPoolFull
-        expr: 1 - max(node_filesystem_avail_bytes{instance="docker-host", mountpoint="/mnt/data"}) / 8037493529168 > 0.7
-        for: 5m
-        labels: &pool_labels
-          severity: critical
-          instance: truenas
-          pool: main
-        annotations: &pool_annotations
-          summary: "Pool main on truenas is {{ $value | humanizePercentage }} full"
-          description: "Pool main is {{ $value | humanizePercentage }} full."
-      - alert: NASPoolFull
-        expr: 1 - max(node_filesystem_avail_bytes{instance="docker-host", mountpoint="/mnt/data"}) / 8037493529168 > 0.6
+      - alert: TruenasPoolFull
+        expr: pool:truenas_pool_used:ratio > 0.7
         for: 5m
         labels:
-          <<: *pool_labels
+          severity: critical
+        annotations: &pool_annotations
+          summary: "Pool {{ $labels.pool }} on truenas is {{ $value | humanizePercentage }} full"
+          description: "Pool {{ $labels.pool }} is {{ $value | humanizePercentage }} full."
+      - alert: TruenasPoolFull
+        expr: pool:truenas_pool_used:ratio > 0.6
+        for: 5m
+        labels:
           severity: warning
         annotations: *pool_annotations
 
@@ -55,7 +57,7 @@ groups:
           description: "Proxmox storage local-lvm is {{ $value | humanizePercentage }} full; VM disks can't write once it fills."
 
       # Labels trimmed to absent()'s so both cases look alike
-      - alert: NASShareMissing
+      - alert: TruenasShareMissing
         expr: |
           max by (instance, mountpoint) (node_filesystem_device_error{instance="docker-host", mountpoint=~"/mnt/data|/mnt/immich"}) == 1
           or absent(node_filesystem_device_error{instance="docker-host", mountpoint="/mnt/data"})

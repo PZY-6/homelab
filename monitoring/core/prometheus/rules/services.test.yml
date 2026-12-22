@@ -94,3 +94,24 @@ tests:
             exp_annotations:
               summary: pve metrics are missing
               description: Prometheus hasn't been able to scrape job pve for 10 minutes.
+
+  - name: TargetDown reports a dead blackbox once, on monitoring, not once per probed machine
+    interval: 1m
+    input_series:
+      - series: 'up{job="blackbox", instance="monitoring"}'
+        values: '1 0x15'
+      - series: 'up{job="blackbox-http", instance="docker-host", service="jellyfin", container="jellyfin"}'
+        values: '1 0x15'
+      - series: 'up{job="blackbox-tcp", instance="truenas", service="nfs"}'
+        values: '1 0x15'
+    alert_rule_test:
+      - alertname: TargetDown
+        eval_time: 11m
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: blackbox
+              instance: monitoring
+            exp_annotations:
+              summary: blackbox metrics are missing
+              description: Prometheus hasn't been able to scrape job blackbox for 10 minutes.

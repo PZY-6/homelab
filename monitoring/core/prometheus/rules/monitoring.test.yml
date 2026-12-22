@@ -25,13 +25,14 @@ tests:
             exp_annotations:
               summary: Monitoring is alive
               description: Always firing; healthchecks.io raises the alarm when it stops arriving.
-  - name: AlertmanagerNotificationsFailing fires when Telegram deliveries fail
+  - name: AlertmanagerNotificationsFailing fires when Telegram deliveries fail, and holds between retries 6m apart
     interval: 1m
     input_series:
+      # A flush gives up at 3m and its retry at 9m, then delivery works again
       - series: 'alertmanager_notifications_failed_total{job="alertmanager", instance="monitoring", integration="telegram", reason="clientError"}'
-        values: '0 0 0 1 1 1 1 1 1 1 1 1'
+        values: '0 0 0 1 1 1 1 1 1 2x12'
       - series: 'alertmanager_notifications_failed_total{job="alertmanager", instance="monitoring", integration="webhook", reason="other"}'
-        values: '0 5 10 15 20 25 30 35 40 45 50 55'
+        values: '0+5x20'
     alert_rule_test:
       - alertname: AlertmanagerNotificationsFailing
         eval_time: 2m
@@ -46,7 +47,25 @@ tests:
               summary: Alertmanager can't deliver to Telegram
               description: Telegram notifications are failing; check the bot token and chat ID in the secrets folder on monitoring.
       - alertname: AlertmanagerNotificationsFailing
-        eval_time: 11m
+        eval_time: 8m
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              instance: monitoring
+            exp_annotations:
+              summary: Alertmanager can't deliver to Telegram
+              description: Telegram notifications are failing; check the bot token and chat ID in the secrets folder on monitoring.
+      - alertname: AlertmanagerNotificationsFailing
+        eval_time: 12m
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              instance: monitoring
+            exp_annotations:
+              summary: Alertmanager can't deliver to Telegram
+              description: Telegram notifications are failing; check the bot token and chat ID in the secrets folder on monitoring.
+      - alertname: AlertmanagerNotificationsFailing
+        eval_time: 20m
         exp_alerts: []
 
   # Cap 8 GiB (8589934592); 80 % of it is 6871947673.6 bytes
@@ -95,17 +114,19 @@ tests:
         eval_time: 100m
         exp_alerts: []
 
-  - name: TrueNASMetricsStale fires once truenas's last push is more than 10m old
+  - name: TruenasMetricsStale fires once truenas's last push is more than 10m old
     interval: 1m
     input_series:
       # Pushes every minute until 5m, then nothing new after 300 s
       - series: 'graphite_last_processed_timestamp_seconds{job="truenas", instance="truenas"}'
         values: '0+60x5 300x20'
+      - series: 'process_start_time_seconds{job="truenas", instance="truenas"}'
+        values: '0x25'
     alert_rule_test:
-      - alertname: TrueNASMetricsStale
+      - alertname: TruenasMetricsStale
         eval_time: 15m
         exp_alerts: []
-      - alertname: TrueNASMetricsStale
+      - alertname: TruenasMetricsStale
         eval_time: 16m
         exp_alerts:
           - exp_labels:
@@ -115,3 +136,38 @@ tests:
             exp_annotations:
               summary: truenas stopped pushing metrics
               description: Nothing has arrived from truenas for 11m 0s; check Reporting → Exporters on truenas.
+
+  - name: TruenasMetricsStale counts from graphite-exporter's start while nothing has arrived since it restarted
+    interval: 1m
+    input_series:
+      # Restarted at 1000 s: the timestamp is 0 until truenas pushes again
+      - series: 'process_start_time_seconds{job="truenas", instance="truenas"}'
+        values: '1000x30'
+      - series: 'graphite_last_processed_timestamp_seconds{job="truenas", instance="truenas"}'
+        values: '0x30'
+    alert_rule_test:
+      - alertname: TruenasMetricsStale
+        eval_time: 26m
+        exp_alerts: []
+      - alertname: TruenasMetricsStale
+        eval_time: 27m
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              instance: truenas
+              job: truenas
+            exp_annotations:
+              summary: truenas stopped pushing metrics
+              description: Nothing has arrived from truenas for 10m 20s; check Reporting → Exporters on truenas.
+
+  - name: TruenasMetricsStale stays quiet after a restart once truenas pushes again
+    interval: 1m
+    input_series:
+      - series: 'process_start_time_seconds{job="truenas", instance="truenas"}'
+        values: '1000x30'
+      - series: 'graphite_last_processed_timestamp_seconds{job="truenas", instance="truenas"}'
+        values: '0x18 1140+60x11'
+    alert_rule_test:
+      - alertname: TruenasMetricsStale
+        eval_time: 29m
+        exp_alerts: []

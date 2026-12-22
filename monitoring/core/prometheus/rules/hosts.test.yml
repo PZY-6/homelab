@@ -34,7 +34,7 @@ tests:
               instance: docker-host
             exp_annotations:
               summary: docker-host is down
-              description: "VM unreachable, or Docker held back by missing NFS mounts: https://github.com/PZY-6/homelab/blob/main/docs/docker-host-nfs.md#nas-down-at-boot"
+              description: "Unreachable, or Docker held back by missing NFS mounts: https://github.com/PZY-6/homelab/blob/main/docs/docker-host-nfs.md#nas-down-at-boot"
 
   - name: HostDown resolves when the node exporter answers again
     interval: 1m

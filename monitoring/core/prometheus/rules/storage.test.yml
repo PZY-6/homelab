@@ -102,7 +102,7 @@ tests:
         values: '100x20'
       - series: 'node_filesystem_avail_bytes{job="node", instance="chromebox4", mountpoint="/var/lib/lxcfs", fstype="fuse.lxcfs", device="lxcfs"}'
         values: '1x20'
-      # A dataset's used % isn't the pool's: NASPoolFull covers it
+      # A dataset's used % isn't the pool's: TruenasPoolFull covers it
       - series: 'node_filesystem_size_bytes{job="node", instance="docker-host", mountpoint="/mnt/data", fstype="nfs4", device="192.168.1.200:/mnt/main/data"}'
         values: '100x20'
       - series: 'node_filesystem_avail_bytes{job="node", instance="docker-host", mountpoint="/mnt/data", fstype="nfs4", device="192.168.1.200:/mnt/main/data"}'
@@ -112,7 +112,7 @@ tests:
         eval_time: 15m
         exp_alerts: []
 
-  - name: NASPoolFull computes the pool fill from /mnt/data's free space and the pool's usable size
+  - name: TruenasPoolFull computes the pool fill from /mnt/data's free space and the pool's usable size
     interval: 1m
     input_series:
       # 25 % of 8037493529168 free: 75 % full
@@ -122,10 +122,10 @@ tests:
       - series: 'node_filesystem_avail_bytes{job="node", instance="docker-host", mountpoint="/mnt/immich", fstype="nfs4", device="192.168.1.200:/mnt/main/immich"}'
         values: '8037493529168 2009373382292x10'
     alert_rule_test:
-      - alertname: NASPoolFull
+      - alertname: TruenasPoolFull
         eval_time: 5m
         exp_alerts: []
-      - alertname: NASPoolFull
+      - alertname: TruenasPoolFull
         eval_time: 6m
         exp_alerts:
           - exp_labels:
@@ -143,14 +143,14 @@ tests:
               summary: Pool main on truenas is 75% full
               description: Pool main is 75% full.
 
-  - name: NASPoolFull warns above 60 % and stays quiet just below 60 %
+  - name: TruenasPoolFull warns above 60 % and stays quiet just below 60 %
     interval: 1m
     input_series:
       # 31 % free (69 % full), then 41 % free (59 % full)
       - series: 'node_filesystem_avail_bytes{job="node", instance="docker-host", mountpoint="/mnt/data", fstype="nfs4", device="192.168.1.200:/mnt/main/data"}'
         values: '2491622994042x10 3295372346959x10'
     alert_rule_test:
-      - alertname: NASPoolFull
+      - alertname: TruenasPoolFull
         eval_time: 6m
         exp_alerts:
           - exp_labels:
@@ -160,7 +160,7 @@ tests:
             exp_annotations:
               summary: Pool main on truenas is 69% full
               description: Pool main is 69% full.
-      - alertname: NASPoolFull
+      - alertname: TruenasPoolFull
         eval_time: 18m
         exp_alerts: []
 
@@ -195,7 +195,7 @@ tests:
         eval_time: 19m
         exp_alerts: []
 
-  - name: NASShareMissing fires when a share is gone from docker-host's file systems for 5m
+  - name: TruenasShareMissing fires when a share is gone from docker-host's file systems for 5m
     interval: 1m
     input_series:
       - series: 'node_filesystem_device_error{job="node", instance="docker-host", mountpoint="/mnt/data", fstype="nfs4", device="192.168.1.200:/mnt/main/data"}'
@@ -203,10 +203,10 @@ tests:
       - series: 'node_filesystem_device_error{job="node", instance="docker-host", mountpoint="/mnt/immich", fstype="nfs4", device="192.168.1.200:/mnt/main/immich"}'
         values: '0 stale'
     alert_rule_test:
-      - alertname: NASShareMissing
+      - alertname: TruenasShareMissing
         eval_time: 5m
         exp_alerts: []
-      - alertname: NASShareMissing
+      - alertname: TruenasShareMissing
         eval_time: 6m
         exp_alerts:
           - exp_labels:
@@ -217,7 +217,7 @@ tests:
               summary: /mnt/immich is missing on docker-host
               description: "/mnt/immich isn't mounted or can't be read: https://github.com/PZY-6/homelab/blob/main/docs/docker-host-nfs.md#nas-down-at-boot"
 
-  - name: NASShareMissing fires when a share reports a device error for 5m, and resolves after
+  - name: TruenasShareMissing fires when a share reports a device error for 5m, and resolves after
     interval: 1m
     input_series:
       - series: 'node_filesystem_device_error{job="node", instance="docker-host", mountpoint="/mnt/data", fstype="nfs4", device="192.168.1.200:/mnt/main/data"}'
@@ -225,10 +225,10 @@ tests:
       - series: 'node_filesystem_device_error{job="node", instance="docker-host", mountpoint="/mnt/immich", fstype="nfs4", device="192.168.1.200:/mnt/main/immich"}'
         values: '0x16'
     alert_rule_test:
-      - alertname: NASShareMissing
+      - alertname: TruenasShareMissing
         eval_time: 5m
         exp_alerts: []
-      - alertname: NASShareMissing
+      - alertname: TruenasShareMissing
         eval_time: 6m
         exp_alerts:
           - exp_labels:
@@ -238,11 +238,11 @@ tests:
             exp_annotations:
               summary: /mnt/data is missing on docker-host
               description: "/mnt/data isn't mounted or can't be read: https://github.com/PZY-6/homelab/blob/main/docs/docker-host-nfs.md#nas-down-at-boot"
-      - alertname: NASShareMissing
+      - alertname: TruenasShareMissing
         eval_time: 12m
         exp_alerts: []
 
-  - name: NASShareMissing stays quiet while both shares are mounted, or a device error lasts under 5m
+  - name: TruenasShareMissing stays quiet while both shares are mounted, or a device error lasts under 5m
     interval: 1m
     input_series:
       - series: 'node_filesystem_device_error{job="node", instance="docker-host", mountpoint="/mnt/data", fstype="nfs4", device="192.168.1.200:/mnt/main/data"}'
@@ -250,9 +250,9 @@ tests:
       - series: 'node_filesystem_device_error{job="node", instance="docker-host", mountpoint="/mnt/immich", fstype="nfs4", device="192.168.1.200:/mnt/main/immich"}'
         values: '0x19'
     alert_rule_test:
-      - alertname: NASShareMissing
+      - alertname: TruenasShareMissing
         eval_time: 4m
         exp_alerts: []
-      - alertname: NASShareMissing
+      - alertname: TruenasShareMissing
         eval_time: 15m
         exp_alerts: []

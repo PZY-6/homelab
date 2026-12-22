@@ -13,7 +13,8 @@ groups:
 
       # Routed only to healthchecks.io /fail: Telegram can't carry news of its own failure
       - alert: AlertmanagerNotificationsFailing
-        expr: sum by (instance) (increase(alertmanager_notifications_failed_total{integration="telegram"}[5m])) > 0
+        # 10m spans the 5m group_interval between retries of an undelivered alert, so it doesn't flap
+        expr: sum by (instance) (increase(alertmanager_notifications_failed_total{integration="telegram"}[10m])) > 0
         labels:
           severity: critical
         annotations:
@@ -35,9 +36,13 @@ groups:
           summary: Prometheus storage is near its cap
           description: It has used {{ $value | humanizePercentage }} of its size cap for an hour; old metrics will be dropped early.
 
-      # graphite-exporter itself being down is TargetDown's job
-      - alert: TrueNASMetricsStale
-        expr: time() - graphite_last_processed_timestamp_seconds{job="truenas"} > 600
+      # graphite-exporter itself being down is TargetDown's job; until its first push the timestamp is 0, so count from its start
+      - alert: TruenasMetricsStale
+        expr: |
+          time() - (
+            graphite_last_processed_timestamp_seconds{job="truenas"} > 0
+            or process_start_time_seconds{job="truenas"}
+          ) > 600
         labels:
           severity: warning
         annotations:
