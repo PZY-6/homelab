@@ -77,8 +77,22 @@ Matcher `errors-to-telegram`: match severity `error` only, any type, target `tel
 
 A failed delivery here only shows in the Proxmox task log: `AlertmanagerNotificationsFailing` doesn't see it.
 
-## Resource and coverage warnings
+## Rules
 
+| Area | Alert | Severity | Fires when |
+|---|---|---|---|
+| hosts | `HostDown` | critical | a node exporter (docker-host, monitoring, chromebox4) is down for 5 min; for truenas, its UI **and** NFS probes both fail for 5 min |
+| services | `ServiceDown` | critical | a blackbox probe fails for 5 min |
+| services | `TargetDown` | warning | any scrape but a node exporter fails for 10 min |
+| hosts | `MemoryPressure` | warning | docker-host or monitoring has < 10 % RAM available for 15 min |
+| hosts | `ChromeboxHot` | warning | chromebox4's CPU package is above 85 °C for 10 min |
+| hosts | `GuestNotBackedUp` | warning | a Proxmox guest is in no backup job |
+| containers | `ContainerRestartLoop` | warning | a container restarts more than 3 times in 15 min |
+| monitoring | `PrometheusStorageNearCap` | warning | Prometheus storage is above 80 % of its size cap for 1 h |
+| monitoring | `TrueNASMetricsStale` | warning | truenas hasn't pushed metrics for 10 min |
+
+- `HostDown` carries only `instance`, so it hides everything else on that machine. On docker-host it also fires while Docker is held back at boot by missing shares: see [NAS down at boot](docker-host-nfs.md#nas-down-at-boot).
+- One `HostDown` rule covers every machine, with the description picked by `instance`: `promtool check config` fails on several rules with the same name and labels.
 - `MemoryPressure` skips **chromebox4**: its two VMs get 13 of its 15.5 GB and QEMU keeps all of it resident, so it sits at 6 to 15 % available (9.4 % on average over a week in December 2026) without anything being wrong. The VMs' own `MemoryPressure` covers what their services run out of.
 - `PrometheusStorageNearCap` compares blocks + head chunks + WAL (what the size cap counts) to the configured cap, read from `prometheus_tsdb_retention_limit_bytes`, so it follows a change of `--storage.tsdb.retention.size`; with no size cap set it never fires.
 - Loki has no size cap, only 14 days of retention: its disk use is covered by `DiskFull` on **monitoring**'s `/` (#49).
@@ -102,4 +116,8 @@ A failed delivery here only shows in the Proxmox task log: `AlertmanagerNotifica
   ```
 
 - A wrong `telegram_chat_id` makes healthchecks.io report a failure once Alertmanager's retries run out (up to about 5 minutes).
+- Host and service rules, on docker-host (stops are temporary; start them again after):
+  - `docker stop metube`: a 🔴 `ServiceDown` arrives about 5½ minutes later, and a ✅ resolved one after `docker start metube`.
+  - A probe to a closed port fires: a stopped container's port refuses connections, so the `metube` check above is that case (Prometheus shows `probe_success{service="metube"} 0` within a minute).
+  - `docker stop metube node-exporter`: one 🔴 `HostDown` for docker-host arrives, and no `ServiceDown` for metube while it fires. Start `metube` before `node-exporter`, or its `ServiceDown` arrives once `HostDown` clears.
 - Proxmox: the **Test** button on the `telegram` target delivers a message (it skips the matchers). A backup to a missing storage checks the matcher end to end.

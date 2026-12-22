@@ -5,3 +5,5 @@ telegram-critical alertname=ServiceDown severity=critical instance=docker-host s
 telegram-critical alertname=DiskFull severity=critical instance=monitoring
 telegram-warning alertname=DiskFull severity=warning instance=monitoring
 telegram-warning alertname=TargetDown severity=warning instance=docker-host
+telegram-critical alertname=HostDown severity=critical instance=truenas
+telegram-critical alertname=ServiceDown severity=critical instance=truenas service=nfs

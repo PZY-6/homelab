@@ -1,0 +1,96 @@
+rule_files:
+  - services.rules.yml
+
+evaluation_interval: 30s
+
+tests:
+  - name: ServiceDown fires when a probe fails for 5m, keeping the probe's labels
+    interval: 1m
+    input_series:
+      - series: 'probe_success{job="blackbox-http", instance="docker-host", service="jellyfin", container="jellyfin"}'
+        values: '1 0x10'
+      - series: 'probe_success{job="blackbox-tcp", instance="truenas", service="nfs"}'
+        values: '1 0x10'
+      - series: 'probe_success{job="blackbox-http", instance="docker-host", service="sonarr", container="sonarr"}'
+        values: '1x11'
+    alert_rule_test:
+      - alertname: ServiceDown
+        eval_time: 5m
+        exp_alerts: []
+      - alertname: ServiceDown
+        eval_time: 6m
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: blackbox-http
+              instance: docker-host
+              service: jellyfin
+              container: jellyfin
+            exp_annotations:
+              summary: jellyfin on docker-host is down
+              description: It hasn't answered its probe for 5 minutes.
+          - exp_labels:
+              severity: critical
+              job: blackbox-tcp
+              instance: truenas
+              service: nfs
+            exp_annotations:
+              summary: nfs on truenas is down
+              description: It hasn't answered its probe for 5 minutes.
+
+  - name: ServiceDown resolves when the probe succeeds again
+    interval: 1m
+    input_series:
+      - series: 'probe_success{job="blackbox-http", instance="monitoring", service="grafana", container="grafana"}'
+        values: '0x6 1x5'
+    alert_rule_test:
+      - alertname: ServiceDown
+        eval_time: 6m
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: blackbox-http
+              instance: monitoring
+              service: grafana
+              container: grafana
+            exp_annotations:
+              summary: grafana on monitoring is down
+              description: It hasn't answered its probe for 5 minutes.
+      - alertname: ServiceDown
+        eval_time: 8m
+        exp_alerts: []
+
+  - name: TargetDown fires when a scrape fails for 10m, but never for the node exporters
+    interval: 1m
+    input_series:
+      - series: 'up{job="navidrome", instance="docker-host", service="navidrome", container="navidrome"}'
+        values: '1 0x15'
+      - series: 'up{job="pve", instance="chromebox4"}'
+        values: '1 0x15'
+      - series: 'up{job="node", instance="docker-host"}'
+        values: '0x15'
+      - series: 'up{job="loki", instance="monitoring"}'
+        values: '1x15'
+    alert_rule_test:
+      - alertname: TargetDown
+        eval_time: 10m
+        exp_alerts: []
+      - alertname: TargetDown
+        eval_time: 11m
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: navidrome
+              instance: docker-host
+              service: navidrome
+              container: navidrome
+            exp_annotations:
+              summary: navidrome metrics are missing
+              description: Prometheus hasn't been able to scrape job navidrome for 10 minutes.
+          - exp_labels:
+              severity: warning
+              job: pve
+              instance: chromebox4
+            exp_annotations:
+              summary: pve metrics are missing
+              description: Prometheus hasn't been able to scrape job pve for 10 minutes.
