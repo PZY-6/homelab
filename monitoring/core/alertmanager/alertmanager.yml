@@ -23,13 +23,16 @@ route:
       repeat_interval: 24h
 
 inhibit_rules:
-  # Watchdog and the delivery check also carry instance=monitoring but must never be hidden
+  # Watchdog and the delivery check also carry instance=monitoring: HostDown mustn't hide them
   - source_matchers: [alertname="HostDown"]
     target_matchers: [alertname!~"HostDown|Watchdog|AlertmanagerNotificationsFailing"]
     equal: [instance]
   # Docker waits for the shares at boot, so docker-host's HostDown is then a consequence of NFS too
   - source_matchers: [alertname="ServiceDown", instance="truenas", service="nfs"]
-    target_matchers: [instance="docker-host", alertname=~"NASShareMissing|HostDown"]
+    target_matchers: [instance="docker-host", alertname=~"TruenasShareMissing|HostDown"]
+  # No Watchdog pings while Telegram fails, so healthchecks.io stays down until delivery works again
+  - source_matchers: [alertname="AlertmanagerNotificationsFailing"]
+    target_matchers: [alertname="Watchdog"]
   # mountpoint: a critical on one file system mustn't hide a warning on another
   - source_matchers: [severity="critical"]
     target_matchers: [severity="warning"]
@@ -51,16 +54,13 @@ receivers:
         send_resolved: false
   - name: telegram-critical
     telegram_configs:
-      - bot_token_file: /run/secrets/telegram_bot_token
+      - &telegram
+        bot_token_file: /run/secrets/telegram_bot_token
         chat_id_file: /run/secrets/telegram_chat_id
         parse_mode: HTML
         message: '{{ template "telegram.message" . }}'
         send_resolved: true
   - name: telegram-warning
     telegram_configs:
-      - bot_token_file: /run/secrets/telegram_bot_token
-        chat_id_file: /run/secrets/telegram_chat_id
-        parse_mode: HTML
-        message: '{{ template "telegram.message" . }}'
-        send_resolved: true
+      - <<: *telegram
         disable_notifications: true

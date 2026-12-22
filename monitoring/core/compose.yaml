@@ -5,6 +5,7 @@
 # Data lives in named Docker volumes on the VM's local disk: the images
 # run as non-root users and Docker gives new volumes the right owner.
 # Reachable on the LAN and Tailscale only, never published to the internet.
+# Alerting and its secret files: docs/alerting.md.
 
 x-logging: &logging
   logging:
@@ -52,7 +53,7 @@ services:
       - "9093:9093"
     volumes:
       - ./alertmanager:/etc/alertmanager:ro
-      # Hand-made on the VM, never deployed (docs/alerting.md)
+      # Hand-made on monitoring, never deployed
       - ./secrets:/run/secrets:ro
       - alertmanager-data:/alertmanager
     mem_limit: 128m

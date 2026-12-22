@@ -10,9 +10,9 @@ groups:
           summary: "{{ $labels.service }} on {{ $labels.instance }} is down"
           description: It hasn't answered its probe for 5 minutes.
 
-      # Node exporters are covered by HostDown, critical
+      # Node exporters are HostDown's; a probe's up is blackbox's own health, which job="blackbox" already reports
       - alert: TargetDown
-        expr: up{job!="node"} == 0
+        expr: up{job!="node", job!~"blackbox-.+"} == 0
         for: 10m
         labels:
           severity: warning

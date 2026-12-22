@@ -1,7 +1,7 @@
+# Why one HostDown rule covers every machine: docs/alerting.md
 groups:
   - name: hosts
     rules:
-      # One rule for every machine, labelled only by instance (docs/alerting.md)
       - alert: HostDown
         expr: |
           max by (instance) (up{job="node"}) == 0
@@ -17,7 +17,7 @@ groups:
           # docker-host: node-exporter runs in Docker, which waits for the NFS shares at boot
           description: >-
             {{ if eq $labels.instance "truenas" }}Neither its UI nor its NFS port has answered for 5 minutes.
-            {{- else if eq $labels.instance "docker-host" }}VM unreachable, or Docker held back by missing NFS mounts: https://github.com/PZY-6/homelab/blob/main/docs/docker-host-nfs.md#nas-down-at-boot
+            {{- else if eq $labels.instance "docker-host" }}Unreachable, or Docker held back by missing NFS mounts: https://github.com/PZY-6/homelab/blob/main/docs/docker-host-nfs.md#nas-down-at-boot
             {{- else }}Its node exporter hasn't answered for 5 minutes.{{ end }}
 
       # Not chromebox4: its VMs hold ~90 % of its RAM by design
