@@ -19,3 +19,35 @@ groups:
             {{ if eq $labels.instance "truenas" }}Neither its UI nor its NFS port has answered for 5 minutes.
             {{- else if eq $labels.instance "docker-host" }}VM unreachable, or Docker held back by missing NFS mounts: https://github.com/PZY-6/homelab/blob/main/docs/docker-host-nfs.md#nas-down-at-boot
             {{- else }}Its node exporter hasn't answered for 5 minutes.{{ end }}
+
+      # Not chromebox4: its VMs hold ~90 % of its RAM by design
+      - alert: MemoryPressure
+        expr: node_memory_MemAvailable_bytes{job="node", instance!="chromebox4"} / node_memory_MemTotal_bytes{job="node"} < 0.10
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.instance }} is low on memory"
+          description: Only {{ $value | humanizePercentage }} of its RAM has been available for 15 minutes.
+
+      # coretemp numbers its sensors per boot; the "Package id 0" label is what identifies the package
+      - alert: ChromeboxHot
+        expr: |
+          max by (instance) (
+            node_hwmon_temp_celsius{instance="chromebox4", chip=~"platform_coretemp_.*"}
+            and on (instance, chip, sensor) node_hwmon_sensor_label{label="Package id 0"}
+          ) > 85
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: chromebox4 is running hot
+          description: Its CPU package has been above 85 °C for 10 minutes ({{ $value }} °C now); check its airflow.
+
+      - alert: GuestNotBackedUp
+        expr: pve_not_backed_up_total > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: A Proxmox guest isn't backed up
+          description: "{{ $value }} guest(s) on {{ $labels.instance }} aren't in any backup job; add them to one in Datacenter → Backup."

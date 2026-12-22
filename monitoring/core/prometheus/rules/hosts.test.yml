@@ -114,3 +114,92 @@ tests:
       - alertname: HostDown
         eval_time: 15m
         exp_alerts: []
+
+  - name: MemoryPressure fires after 15m below 10 % available, stays quiet at exactly 10 %, and skips chromebox4
+    interval: 1m
+    input_series:
+      - series: 'node_memory_MemAvailable_bytes{job="node", instance="docker-host"}'
+        values: '99x20'
+      - series: 'node_memory_MemTotal_bytes{job="node", instance="docker-host"}'
+        values: '1000x20'
+      - series: 'node_memory_MemAvailable_bytes{job="node", instance="monitoring"}'
+        values: '100x20'
+      - series: 'node_memory_MemTotal_bytes{job="node", instance="monitoring"}'
+        values: '1000x20'
+      - series: 'node_memory_MemAvailable_bytes{job="node", instance="chromebox4"}'
+        values: '50x20'
+      - series: 'node_memory_MemTotal_bytes{job="node", instance="chromebox4"}'
+        values: '1000x20'
+    alert_rule_test:
+      - alertname: MemoryPressure
+        eval_time: 14m
+        exp_alerts: []
+      - alertname: MemoryPressure
+        eval_time: 15m
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              instance: docker-host
+              job: node
+            exp_annotations:
+              summary: docker-host is low on memory
+              description: Only 9.9% of its RAM has been available for 15 minutes.
+
+  - name: ChromeboxHot fires after 10m with the CPU package above 85 °C
+    interval: 1m
+    input_series:
+      - series: 'node_hwmon_temp_celsius{job="node", instance="chromebox4", chip="platform_coretemp_0", sensor="temp1"}'
+        values: '80 86x15'
+      - series: 'node_hwmon_sensor_label{job="node", instance="chromebox4", chip="platform_coretemp_0", sensor="temp1", label="Package id 0"}'
+        values: '1x16'
+      # A single core running hot isn't the package
+      - series: 'node_hwmon_temp_celsius{job="node", instance="chromebox4", chip="platform_coretemp_0", sensor="temp2"}'
+        values: '95x16'
+      - series: 'node_hwmon_sensor_label{job="node", instance="chromebox4", chip="platform_coretemp_0", sensor="temp2", label="Core 0"}'
+        values: '1x16'
+    alert_rule_test:
+      - alertname: ChromeboxHot
+        eval_time: 10m
+        exp_alerts: []
+      - alertname: ChromeboxHot
+        eval_time: 11m
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              instance: chromebox4
+            exp_annotations:
+              summary: chromebox4 is running hot
+              description: Its CPU package has been above 85 °C for 10 minutes (86 °C now); check its airflow.
+
+  - name: ChromeboxHot stays quiet at exactly 85 °C
+    interval: 1m
+    input_series:
+      - series: 'node_hwmon_temp_celsius{job="node", instance="chromebox4", chip="platform_coretemp_0", sensor="temp1"}'
+        values: '85x20'
+      - series: 'node_hwmon_sensor_label{job="node", instance="chromebox4", chip="platform_coretemp_0", sensor="temp1", label="Package id 0"}'
+        values: '1x20'
+    alert_rule_test:
+      - alertname: ChromeboxHot
+        eval_time: 20m
+        exp_alerts: []
+
+  - name: GuestNotBackedUp fires as soon as a guest isn't in any backup job
+    interval: 1m
+    input_series:
+      - series: 'pve_not_backed_up_total{job="pve", instance="chromebox4", id="cluster/chromebox4"}'
+        values: '0 0 1 1'
+    alert_rule_test:
+      - alertname: GuestNotBackedUp
+        eval_time: 1m
+        exp_alerts: []
+      - alertname: GuestNotBackedUp
+        eval_time: 2m
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              instance: chromebox4
+              job: pve
+              id: cluster/chromebox4
+            exp_annotations:
+              summary: A Proxmox guest isn't backed up
+              description: 1 guest(s) on chromebox4 aren't in any backup job; add them to one in Datacenter → Backup.

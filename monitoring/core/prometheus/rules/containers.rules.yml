@@ -1,0 +1,11 @@
+groups:
+  - name: containers
+    rules:
+      # Restart-policy restarts keep the Docker ID (one series) and count; a recreate by a deploy is a new series and doesn't
+      - alert: ContainerRestartLoop
+        expr: sum by (instance, container, service) (changes(container_start_time_seconds{container!=""}[15m])) > 3
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.container }} is restarting in a loop"
+          description: It has restarted {{ $value }} times in 15 minutes.

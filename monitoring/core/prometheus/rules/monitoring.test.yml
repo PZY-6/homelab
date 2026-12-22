@@ -48,3 +48,70 @@ tests:
       - alertname: AlertmanagerNotificationsFailing
         eval_time: 11m
         exp_alerts: []
+
+  # Cap 8 GiB (8589934592); 80 % of it is 6871947673.6 bytes
+  - name: PrometheusStorageNearCap fires after 1h above 80 % of the cap
+    interval: 5m
+    input_series:
+      - series: 'prometheus_tsdb_retention_limit_bytes{job="prometheus", instance="monitoring"}'
+        values: '8589934592x15'
+      - series: 'prometheus_tsdb_storage_blocks_bytes{job="prometheus", instance="monitoring"}'
+        values: '6000000000x15'
+      - series: 'prometheus_tsdb_head_chunks_storage_size_bytes{job="prometheus", instance="monitoring"}'
+        values: '400000000x15'
+      - series: 'prometheus_tsdb_wal_storage_size_bytes{job="prometheus", instance="monitoring"}'
+        values: '471947674x15'
+      # Loki's WAL isn't Prometheus's storage
+      - series: 'prometheus_tsdb_wal_storage_size_bytes{job="loki", instance="monitoring"}'
+        values: '9000000000x15'
+    alert_rule_test:
+      - alertname: PrometheusStorageNearCap
+        eval_time: 55m
+        exp_alerts: []
+      - alertname: PrometheusStorageNearCap
+        eval_time: 1h
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              instance: monitoring
+              job: prometheus
+            exp_annotations:
+              summary: Prometheus storage is near its cap
+              description: It has used 80% of its size cap for an hour; old metrics will be dropped early.
+
+  - name: PrometheusStorageNearCap stays quiet just below 80 % of the cap
+    interval: 5m
+    input_series:
+      - series: 'prometheus_tsdb_retention_limit_bytes{job="prometheus", instance="monitoring"}'
+        values: '8589934592x20'
+      - series: 'prometheus_tsdb_storage_blocks_bytes{job="prometheus", instance="monitoring"}'
+        values: '6000000000x20'
+      - series: 'prometheus_tsdb_head_chunks_storage_size_bytes{job="prometheus", instance="monitoring"}'
+        values: '400000000x20'
+      - series: 'prometheus_tsdb_wal_storage_size_bytes{job="prometheus", instance="monitoring"}'
+        values: '471947673x20'
+    alert_rule_test:
+      - alertname: PrometheusStorageNearCap
+        eval_time: 100m
+        exp_alerts: []
+
+  - name: TrueNASMetricsStale fires once truenas's last push is more than 10m old
+    interval: 1m
+    input_series:
+      # Pushes every minute until 5m, then nothing new after 300 s
+      - series: 'graphite_last_processed_timestamp_seconds{job="truenas", instance="truenas"}'
+        values: '0+60x5 300x20'
+    alert_rule_test:
+      - alertname: TrueNASMetricsStale
+        eval_time: 15m
+        exp_alerts: []
+      - alertname: TrueNASMetricsStale
+        eval_time: 16m
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              instance: truenas
+              job: truenas
+            exp_annotations:
+              summary: truenas stopped pushing metrics
+              description: Nothing has arrived from truenas for 11m 0s; check Reporting → Exporters on truenas.
