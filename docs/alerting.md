@@ -77,6 +77,17 @@ Matcher `errors-to-telegram`: match severity `error` only, any type, target `tel
 
 A failed delivery here only shows in the Proxmox task log: `AlertmanagerNotificationsFailing` doesn't see it.
 
+## Rules
+
+| Area | Alert | Severity | Fires when |
+|---|---|---|---|
+| hosts | `HostDown` | critical | a node exporter (docker-host, monitoring, chromebox4) is down for 5 min; for truenas, its UI **and** NFS probes both fail for 5 min |
+| services | `ServiceDown` | critical | a blackbox probe fails for 5 min |
+| services | `TargetDown` | warning | any scrape but a node exporter fails for 10 min |
+
+- `HostDown` carries only `instance`, so it hides everything else on that machine. On docker-host it also fires while Docker is held back at boot by missing shares: see [NAS down at boot](docker-host-nfs.md#nas-down-at-boot).
+- One `HostDown` rule covers every machine, with the description picked by `instance`: promtool rejects several rules with the same name and labels.
+
 ## Tests
 
 - `prometheus/rules/<area>.rules.yml` each need an `<area>.test.yml` beside them (promtool); CI fails a rules file without one.
@@ -95,4 +106,8 @@ A failed delivery here only shows in the Proxmox task log: `AlertmanagerNotifica
   ```
 
 - A wrong `telegram_chat_id` makes healthchecks.io report a failure once Alertmanager's retries run out (up to about 5 minutes).
+- Host and service rules, on docker-host (stops are temporary; start them again after):
+  - `docker stop metube`: a 🔴 `ServiceDown` arrives about 5½ minutes later, and a ✅ resolved one after `docker start metube`.
+  - A probe to a closed port fires: a stopped container's port refuses connections, so the `metube` check above is that case (Prometheus shows `probe_success{service="metube"} 0` within a minute).
+  - `docker stop metube node-exporter`: one 🔴 `HostDown` for docker-host arrives, and no `ServiceDown` for metube while it fires.
 - Proxmox: the **Test** button on the `telegram` target delivers a message (it skips the matchers). A backup to a missing storage checks the matcher end to end.

@@ -1,0 +1,21 @@
+groups:
+  - name: services
+    rules:
+      - alert: ServiceDown
+        expr: probe_success == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.service }} is down"
+          description: It hasn't answered its probe for 5 minutes.
+
+      # Node exporters are covered by HostDown, critical
+      - alert: TargetDown
+        expr: up{job!="node"} == 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.job }} metrics are missing"
+          description: Prometheus hasn't been able to scrape job {{ $labels.job }} for 10 minutes.

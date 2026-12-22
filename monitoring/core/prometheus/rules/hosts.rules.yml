@@ -1,0 +1,21 @@
+groups:
+  - name: hosts
+    rules:
+      # One rule, labels reduced to instance: promtool rejects same-named rules with equal labels, and HostDown hides its machine's other alerts
+      - alert: HostDown
+        expr: |
+          max by (instance) (up{job="node"}) == 0
+          or max by (instance) (
+            probe_success{instance="truenas", service="truenas"} == 0
+            and on (instance) probe_success{instance="truenas", service="nfs"} == 0
+          )
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.instance }} is down"
+          # docker-host: node-exporter runs in Docker, which waits for the NFS shares at boot
+          description: >-
+            {{ if eq $labels.instance "truenas" }}Neither its UI nor its NFS port has answered for 5 minutes.
+            {{- else if eq $labels.instance "docker-host" }}VM unreachable, or Docker held back by missing NFS mounts: https://github.com/PZY-6/homelab/blob/main/docs/docker-host-nfs.md#nas-down-at-boot
+            {{- else }}Its node exporter hasn't answered for 5 minutes.{{ end }}

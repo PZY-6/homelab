@@ -1,0 +1,113 @@
+rule_files:
+  - hosts.rules.yml
+
+evaluation_interval: 30s
+
+tests:
+  - name: HostDown fires when a node exporter is down for 5m, with the machine's description
+    interval: 1m
+    input_series:
+      - series: 'up{job="node", instance="monitoring"}'
+        values: '1 0x10'
+      - series: 'up{job="node", instance="chromebox4"}'
+        values: '1x11'
+      - series: 'up{job="node", instance="docker-host"}'
+        values: '1 0x10'
+      # Not a node exporter: never a HostDown
+      - series: 'up{job="cadvisor", instance="docker-host"}'
+        values: '0x11'
+    alert_rule_test:
+      - alertname: HostDown
+        eval_time: 5m
+        exp_alerts: []
+      - alertname: HostDown
+        eval_time: 6m
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              instance: monitoring
+            exp_annotations:
+              summary: monitoring is down
+              description: Its node exporter hasn't answered for 5 minutes.
+          - exp_labels:
+              severity: critical
+              instance: docker-host
+            exp_annotations:
+              summary: docker-host is down
+              description: "VM unreachable, or Docker held back by missing NFS mounts: https://github.com/PZY-6/homelab/blob/main/docs/docker-host-nfs.md#nas-down-at-boot"
+
+  - name: HostDown resolves when the node exporter answers again
+    interval: 1m
+    input_series:
+      - series: 'up{job="node", instance="chromebox4"}'
+        values: '0x6 1x5'
+    alert_rule_test:
+      - alertname: HostDown
+        eval_time: 6m
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              instance: chromebox4
+            exp_annotations:
+              summary: chromebox4 is down
+              description: Its node exporter hasn't answered for 5 minutes.
+      - alertname: HostDown
+        eval_time: 8m
+        exp_alerts: []
+
+  - name: HostDown fires for truenas when its UI and NFS probes both fail for 5m
+    interval: 1m
+    input_series:
+      - series: 'probe_success{job="blackbox-http", instance="truenas", service="truenas"}'
+        values: '1 0x10'
+      - series: 'probe_success{job="blackbox-tcp", instance="truenas", service="nfs"}'
+        values: '1 0x10'
+    alert_rule_test:
+      - alertname: HostDown
+        eval_time: 5m
+        exp_alerts: []
+      - alertname: HostDown
+        eval_time: 6m
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              instance: truenas
+            exp_annotations:
+              summary: truenas is down
+              description: Neither its UI nor its NFS port has answered for 5 minutes.
+
+  - name: HostDown stays quiet for truenas when only its UI probe fails
+    interval: 1m
+    input_series:
+      - series: 'probe_success{job="blackbox-http", instance="truenas", service="truenas"}'
+        values: '0x20'
+      - series: 'probe_success{job="blackbox-tcp", instance="truenas", service="nfs"}'
+        values: '1x20'
+    alert_rule_test:
+      - alertname: HostDown
+        eval_time: 15m
+        exp_alerts: []
+
+  - name: HostDown stays quiet for truenas when only its NFS probe fails
+    interval: 1m
+    input_series:
+      - series: 'probe_success{job="blackbox-http", instance="truenas", service="truenas"}'
+        values: '1x20'
+      - series: 'probe_success{job="blackbox-tcp", instance="truenas", service="nfs"}'
+        values: '0x20'
+    alert_rule_test:
+      - alertname: HostDown
+        eval_time: 15m
+        exp_alerts: []
+
+  - name: HostDown stays quiet for truenas when its probes fail at different times
+    interval: 1m
+    input_series:
+      - series: 'probe_success{job="blackbox-http", instance="truenas", service="truenas"}'
+        values: '0x4 1x15'
+      - series: 'probe_success{job="blackbox-tcp", instance="truenas", service="nfs"}'
+        values: '1x3 0x16'
+    alert_rule_test:
+      - alertname: HostDown
+        eval_time: 15m
+        exp_alerts: []
