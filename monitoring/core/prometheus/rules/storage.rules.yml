@@ -1,0 +1,68 @@
+groups:
+  - name: storage
+    rules:
+      # Each critical/warning pair shares its alertname, so the critical hides the warning (alertmanager.yml)
+      - alert: DiskFull
+        expr: |
+          1 - node_filesystem_avail_bytes{job="node", fstype!~"tmpfs|vfat|fuse.*|nfs.*", mountpoint!~"/boot(/.*)?"}
+            / node_filesystem_size_bytes{job="node", fstype!~"tmpfs|vfat|fuse.*|nfs.*", mountpoint!~"/boot(/.*)?"}
+          > 0.9
+        for: 5m
+        labels:
+          severity: critical
+        annotations: &disk_annotations
+          summary: "{{ $labels.mountpoint }} on {{ $labels.instance }} is {{ $value | humanizePercentage }} full"
+          description: "{{ $labels.mountpoint }} is {{ $value | humanizePercentage }} full."
+      - alert: DiskFull
+        expr: |
+          1 - node_filesystem_avail_bytes{job="node", fstype!~"tmpfs|vfat|fuse.*|nfs.*", mountpoint!~"/boot(/.*)?"}
+            / node_filesystem_size_bytes{job="node", fstype!~"tmpfs|vfat|fuse.*|nfs.*", mountpoint!~"/boot(/.*)?"}
+          > 0.8
+        for: 5m
+        labels:
+          severity: warning
+        annotations: *disk_annotations
+
+      # 8037493529168 = pool main's used + avail; rerun `zfs list -Hp -o used,avail main` on truenas when disks change
+      - alert: NASPoolFull
+        expr: 1 - max(node_filesystem_avail_bytes{instance="docker-host", mountpoint="/mnt/data"}) / 8037493529168 > 0.7
+        for: 5m
+        labels: &pool_labels
+          severity: critical
+          instance: truenas
+          pool: main
+        annotations: &pool_annotations
+          summary: "Pool main on truenas is {{ $value | humanizePercentage }} full"
+          description: "Pool main is {{ $value | humanizePercentage }} full."
+      - alert: NASPoolFull
+        expr: 1 - max(node_filesystem_avail_bytes{instance="docker-host", mountpoint="/mnt/data"}) / 8037493529168 > 0.6
+        for: 5m
+        labels:
+          <<: *pool_labels
+          severity: warning
+        annotations: *pool_annotations
+
+      - alert: ThinPoolFull
+        expr: |
+          pve_disk_usage_bytes{id="storage/chromebox4/local-lvm"}
+            / pve_disk_size_bytes{id="storage/chromebox4/local-lvm"}
+          > 0.85
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "local-lvm on {{ $labels.instance }} is {{ $value | humanizePercentage }} full"
+          description: "Proxmox storage local-lvm is {{ $value | humanizePercentage }} full; VM disks can't write once it fills."
+
+      # Labels trimmed to absent()'s so both cases look alike
+      - alert: NASShareMissing
+        expr: |
+          max by (instance, mountpoint) (node_filesystem_device_error{instance="docker-host", mountpoint=~"/mnt/data|/mnt/immich"}) == 1
+          or absent(node_filesystem_device_error{instance="docker-host", mountpoint="/mnt/data"})
+          or absent(node_filesystem_device_error{instance="docker-host", mountpoint="/mnt/immich"})
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.mountpoint }} is missing on docker-host"
+          description: "{{ $labels.mountpoint }} isn't mounted or can't be read: https://github.com/PZY-6/homelab/blob/main/docs/docker-host-nfs.md#nas-down-at-boot"

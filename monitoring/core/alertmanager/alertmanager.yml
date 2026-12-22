@@ -27,11 +27,13 @@ inhibit_rules:
   - source_matchers: [alertname="HostDown"]
     target_matchers: [alertname!~"HostDown|Watchdog|AlertmanagerNotificationsFailing"]
     equal: [instance]
+  # Docker waits for the shares at boot, so docker-host's HostDown is then a consequence of NFS too
   - source_matchers: [alertname="ServiceDown", instance="truenas", service="nfs"]
-    target_matchers: [alertname="NASShareMissing"]
+    target_matchers: [instance="docker-host", alertname=~"NASShareMissing|HostDown"]
+  # mountpoint: a critical on one file system mustn't hide a warning on another
   - source_matchers: [severity="critical"]
     target_matchers: [severity="warning"]
-    equal: [alertname, instance]
+    equal: [alertname, instance, mountpoint]
 
 templates:
   - "*.tmpl"

@@ -1,0 +1,258 @@
+rule_files:
+  - storage.rules.yml
+
+evaluation_interval: 30s
+
+tests:
+  - name: DiskFull fires critical and warning above 90 %, warning only above 80 %, after 5m
+    interval: 1m
+    input_series:
+      - series: 'node_filesystem_size_bytes{job="node", instance="docker-host", mountpoint="/", fstype="ext4", device="/dev/mapper/ubuntu--vg-ubuntu--lv"}'
+        values: '100x11'
+      - series: 'node_filesystem_avail_bytes{job="node", instance="docker-host", mountpoint="/", fstype="ext4", device="/dev/mapper/ubuntu--vg-ubuntu--lv"}'
+        values: '50 5x10'
+      - series: 'node_filesystem_size_bytes{job="node", instance="chromebox4", mountpoint="/", fstype="ext4", device="/dev/mapper/pve-root"}'
+        values: '100x11'
+      - series: 'node_filesystem_avail_bytes{job="node", instance="chromebox4", mountpoint="/", fstype="ext4", device="/dev/mapper/pve-root"}'
+        values: '50 15x10'
+    alert_rule_test:
+      - alertname: DiskFull
+        eval_time: 5m
+        exp_alerts: []
+      - alertname: DiskFull
+        eval_time: 6m
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: node
+              instance: docker-host
+              mountpoint: /
+              fstype: ext4
+              device: /dev/mapper/ubuntu--vg-ubuntu--lv
+            exp_annotations:
+              summary: / on docker-host is 95% full
+              description: / is 95% full.
+          - exp_labels:
+              severity: warning
+              job: node
+              instance: docker-host
+              mountpoint: /
+              fstype: ext4
+              device: /dev/mapper/ubuntu--vg-ubuntu--lv
+            exp_annotations:
+              summary: / on docker-host is 95% full
+              description: / is 95% full.
+          - exp_labels:
+              severity: warning
+              job: node
+              instance: chromebox4
+              mountpoint: /
+              fstype: ext4
+              device: /dev/mapper/pve-root
+            exp_annotations:
+              summary: / on chromebox4 is 85% full
+              description: / is 85% full.
+
+  - name: DiskFull stays quiet just below each threshold
+    interval: 1m
+    input_series:
+      - series: 'node_filesystem_size_bytes{job="node", instance="monitoring", mountpoint="/", fstype="ext4", device="/dev/mapper/ubuntu--vg-ubuntu--lv"}'
+        values: '100x20'
+      - series: 'node_filesystem_avail_bytes{job="node", instance="monitoring", mountpoint="/", fstype="ext4", device="/dev/mapper/ubuntu--vg-ubuntu--lv"}'
+        values: '21x20'
+      - series: 'node_filesystem_size_bytes{job="node", instance="docker-host", mountpoint="/", fstype="ext4", device="/dev/mapper/ubuntu--vg-ubuntu--lv"}'
+        values: '100x20'
+      - series: 'node_filesystem_avail_bytes{job="node", instance="docker-host", mountpoint="/", fstype="ext4", device="/dev/mapper/ubuntu--vg-ubuntu--lv"}'
+        values: '11x20'
+    alert_rule_test:
+      - alertname: DiskFull
+        eval_time: 15m
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: node
+              instance: docker-host
+              mountpoint: /
+              fstype: ext4
+              device: /dev/mapper/ubuntu--vg-ubuntu--lv
+            exp_annotations:
+              summary: / on docker-host is 89% full
+              description: / is 89% full.
+
+  - name: DiskFull ignores boot, EFI, tmpfs, fuse and NFS file systems
+    interval: 1m
+    input_series:
+      - series: 'node_filesystem_size_bytes{job="node", instance="docker-host", mountpoint="/boot", fstype="ext4", device="/dev/sda2"}'
+        values: '100x20'
+      - series: 'node_filesystem_avail_bytes{job="node", instance="docker-host", mountpoint="/boot", fstype="ext4", device="/dev/sda2"}'
+        values: '1x20'
+      - series: 'node_filesystem_size_bytes{job="node", instance="chromebox4", mountpoint="/boot/efi", fstype="vfat", device="/dev/sda2"}'
+        values: '100x20'
+      - series: 'node_filesystem_avail_bytes{job="node", instance="chromebox4", mountpoint="/boot/efi", fstype="vfat", device="/dev/sda2"}'
+        values: '1x20'
+      - series: 'node_filesystem_size_bytes{job="node", instance="monitoring", mountpoint="/run", fstype="tmpfs", device="tmpfs"}'
+        values: '100x20'
+      - series: 'node_filesystem_avail_bytes{job="node", instance="monitoring", mountpoint="/run", fstype="tmpfs", device="tmpfs"}'
+        values: '1x20'
+      - series: 'node_filesystem_size_bytes{job="node", instance="chromebox4", mountpoint="/etc/pve", fstype="fuse", device="/dev/fuse"}'
+        values: '100x20'
+      - series: 'node_filesystem_avail_bytes{job="node", instance="chromebox4", mountpoint="/etc/pve", fstype="fuse", device="/dev/fuse"}'
+        values: '1x20'
+      - series: 'node_filesystem_size_bytes{job="node", instance="chromebox4", mountpoint="/var/lib/lxcfs", fstype="fuse.lxcfs", device="lxcfs"}'
+        values: '100x20'
+      - series: 'node_filesystem_avail_bytes{job="node", instance="chromebox4", mountpoint="/var/lib/lxcfs", fstype="fuse.lxcfs", device="lxcfs"}'
+        values: '1x20'
+      # A dataset's used % isn't the pool's: NASPoolFull covers it
+      - series: 'node_filesystem_size_bytes{job="node", instance="docker-host", mountpoint="/mnt/data", fstype="nfs4", device="192.168.1.200:/mnt/main/data"}'
+        values: '100x20'
+      - series: 'node_filesystem_avail_bytes{job="node", instance="docker-host", mountpoint="/mnt/data", fstype="nfs4", device="192.168.1.200:/mnt/main/data"}'
+        values: '1x20'
+    alert_rule_test:
+      - alertname: DiskFull
+        eval_time: 15m
+        exp_alerts: []
+
+  - name: NASPoolFull computes the pool fill from /mnt/data's free space and the pool's usable size
+    interval: 1m
+    input_series:
+      # 25 % of 8037493529168 free: 75 % full
+      - series: 'node_filesystem_avail_bytes{job="node", instance="docker-host", mountpoint="/mnt/data", fstype="nfs4", device="192.168.1.200:/mnt/main/data"}'
+        values: '8037493529168 2009373382292x10'
+      # Same free space on every dataset of the pool: not counted twice
+      - series: 'node_filesystem_avail_bytes{job="node", instance="docker-host", mountpoint="/mnt/immich", fstype="nfs4", device="192.168.1.200:/mnt/main/immich"}'
+        values: '8037493529168 2009373382292x10'
+    alert_rule_test:
+      - alertname: NASPoolFull
+        eval_time: 5m
+        exp_alerts: []
+      - alertname: NASPoolFull
+        eval_time: 6m
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              instance: truenas
+              pool: main
+            exp_annotations:
+              summary: Pool main on truenas is 75% full
+              description: Pool main is 75% full.
+          - exp_labels:
+              severity: warning
+              instance: truenas
+              pool: main
+            exp_annotations:
+              summary: Pool main on truenas is 75% full
+              description: Pool main is 75% full.
+
+  - name: NASPoolFull warns above 60 % and stays quiet just below 60 %
+    interval: 1m
+    input_series:
+      # 31 % free (69 % full), then 41 % free (59 % full)
+      - series: 'node_filesystem_avail_bytes{job="node", instance="docker-host", mountpoint="/mnt/data", fstype="nfs4", device="192.168.1.200:/mnt/main/data"}'
+        values: '2491622994042x10 3295372346959x10'
+    alert_rule_test:
+      - alertname: NASPoolFull
+        eval_time: 6m
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              instance: truenas
+              pool: main
+            exp_annotations:
+              summary: Pool main on truenas is 69% full
+              description: Pool main is 69% full.
+      - alertname: NASPoolFull
+        eval_time: 18m
+        exp_alerts: []
+
+  - name: ThinPoolFull fires above 85 % after 5m and stays quiet just below
+    interval: 1m
+    input_series:
+      - series: 'pve_disk_size_bytes{job="pve", instance="chromebox4", id="storage/chromebox4/local-lvm"}'
+        values: '100x20'
+      - series: 'pve_disk_usage_bytes{job="pve", instance="chromebox4", id="storage/chromebox4/local-lvm"}'
+        values: '60 90x10 84x9'
+      # Other storages are a file system or the NAS: never a ThinPoolFull
+      - series: 'pve_disk_size_bytes{job="pve", instance="chromebox4", id="storage/chromebox4/local"}'
+        values: '100x20'
+      - series: 'pve_disk_usage_bytes{job="pve", instance="chromebox4", id="storage/chromebox4/local"}'
+        values: '99x20'
+    alert_rule_test:
+      - alertname: ThinPoolFull
+        eval_time: 5m
+        exp_alerts: []
+      - alertname: ThinPoolFull
+        eval_time: 6m
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: pve
+              instance: chromebox4
+              id: storage/chromebox4/local-lvm
+            exp_annotations:
+              summary: local-lvm on chromebox4 is 90% full
+              description: Proxmox storage local-lvm is 90% full; VM disks can't write once it fills.
+      - alertname: ThinPoolFull
+        eval_time: 19m
+        exp_alerts: []
+
+  - name: NASShareMissing fires when a share is gone from docker-host's file systems for 5m
+    interval: 1m
+    input_series:
+      - series: 'node_filesystem_device_error{job="node", instance="docker-host", mountpoint="/mnt/data", fstype="nfs4", device="192.168.1.200:/mnt/main/data"}'
+        values: '0x11'
+      - series: 'node_filesystem_device_error{job="node", instance="docker-host", mountpoint="/mnt/immich", fstype="nfs4", device="192.168.1.200:/mnt/main/immich"}'
+        values: '0 stale'
+    alert_rule_test:
+      - alertname: NASShareMissing
+        eval_time: 5m
+        exp_alerts: []
+      - alertname: NASShareMissing
+        eval_time: 6m
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              instance: docker-host
+              mountpoint: /mnt/immich
+            exp_annotations:
+              summary: /mnt/immich is missing on docker-host
+              description: "/mnt/immich isn't mounted or can't be read: https://github.com/PZY-6/homelab/blob/main/docs/docker-host-nfs.md#nas-down-at-boot"
+
+  - name: NASShareMissing fires when a share reports a device error for 5m, and resolves after
+    interval: 1m
+    input_series:
+      - series: 'node_filesystem_device_error{job="node", instance="docker-host", mountpoint="/mnt/data", fstype="nfs4", device="192.168.1.200:/mnt/main/data"}'
+        values: '0 1x10 0x5'
+      - series: 'node_filesystem_device_error{job="node", instance="docker-host", mountpoint="/mnt/immich", fstype="nfs4", device="192.168.1.200:/mnt/main/immich"}'
+        values: '0x16'
+    alert_rule_test:
+      - alertname: NASShareMissing
+        eval_time: 5m
+        exp_alerts: []
+      - alertname: NASShareMissing
+        eval_time: 6m
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              instance: docker-host
+              mountpoint: /mnt/data
+            exp_annotations:
+              summary: /mnt/data is missing on docker-host
+              description: "/mnt/data isn't mounted or can't be read: https://github.com/PZY-6/homelab/blob/main/docs/docker-host-nfs.md#nas-down-at-boot"
+      - alertname: NASShareMissing
+        eval_time: 12m
+        exp_alerts: []
+
+  - name: NASShareMissing stays quiet while both shares are mounted, or a device error lasts under 5m
+    interval: 1m
+    input_series:
+      - series: 'node_filesystem_device_error{job="node", instance="docker-host", mountpoint="/mnt/data", fstype="nfs4", device="192.168.1.200:/mnt/main/data"}'
+        values: '0 1x3 0x15'
+      - series: 'node_filesystem_device_error{job="node", instance="docker-host", mountpoint="/mnt/immich", fstype="nfs4", device="192.168.1.200:/mnt/main/immich"}'
+        values: '0x19'
+    alert_rule_test:
+      - alertname: NASShareMissing
+        eval_time: 4m
+        exp_alerts: []
+      - alertname: NASShareMissing
+        eval_time: 15m
+        exp_alerts: []
