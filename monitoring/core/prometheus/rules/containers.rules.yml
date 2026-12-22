@@ -1,7 +1,7 @@
 groups:
   - name: containers
     rules:
-      # A restart keeps the Docker ID (one series), a recreate starts a new one: the sum counts both
+      # Restart-policy restarts keep the Docker ID (one series) and count; a recreate by a deploy is a new series and doesn't
       - alert: ContainerRestartLoop
         expr: sum by (instance, container, service) (changes(container_start_time_seconds{container!=""}[15m])) > 3
         labels:

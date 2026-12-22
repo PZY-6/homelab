@@ -42,3 +42,20 @@ tests:
       - alertname: ContainerRestartLoop
         eval_time: 16m
         exp_alerts: []
+
+  - name: ContainerRestartLoop fires without a service label for plumbing containers
+    interval: 1m
+    input_series:
+      - series: 'container_start_time_seconds{job="cadvisor", instance="docker-host", id="/system.slice/docker-c.scope", name="alloy", container="alloy"}'
+        values: '100 200 300 400 500x5'
+    alert_rule_test:
+      - alertname: ContainerRestartLoop
+        eval_time: 4m
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              instance: docker-host
+              container: alloy
+            exp_annotations:
+              summary: alloy is restarting in a loop
+              description: It has restarted 4 times in 15 minutes.

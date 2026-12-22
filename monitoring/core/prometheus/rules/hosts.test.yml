@@ -15,7 +15,6 @@ tests:
         values: '100x20'
       - series: 'node_memory_MemTotal_bytes{job="node", instance="monitoring"}'
         values: '1000x20'
-      # Its VMs hold most of its RAM by design: never a MemoryPressure
       - series: 'node_memory_MemAvailable_bytes{job="node", instance="chromebox4"}'
         values: '50x20'
       - series: 'node_memory_MemTotal_bytes{job="node", instance="chromebox4"}'

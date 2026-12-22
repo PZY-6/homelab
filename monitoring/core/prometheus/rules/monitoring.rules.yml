@@ -33,7 +33,7 @@ groups:
           severity: warning
         annotations:
           summary: Prometheus storage is near its cap
-          description: It has used {{ $value | humanizePercentage }} of its size cap for an hour; old metrics will be dropped before 30 days.
+          description: It has used {{ $value | humanizePercentage }} of its size cap for an hour; old metrics will be dropped early.
 
       # graphite-exporter itself being down is TargetDown's job
       - alert: TrueNASMetricsStale

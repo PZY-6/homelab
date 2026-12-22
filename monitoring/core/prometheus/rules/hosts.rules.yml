@@ -1,7 +1,7 @@
 groups:
   - name: hosts
     rules:
-      # Not chromebox4: its VMs hold ~90 % of its RAM by design (docs/alerting.md)
+      # Not chromebox4: its VMs hold ~90 % of its RAM by design
       - alert: MemoryPressure
         expr: node_memory_MemAvailable_bytes{job="node", instance!="chromebox4"} / node_memory_MemTotal_bytes{job="node"} < 0.10
         for: 15m

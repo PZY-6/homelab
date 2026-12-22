@@ -77,7 +77,7 @@ tests:
               job: prometheus
             exp_annotations:
               summary: Prometheus storage is near its cap
-              description: It has used 80% of its size cap for an hour; old metrics will be dropped before 30 days.
+              description: It has used 80% of its size cap for an hour; old metrics will be dropped early.
 
   - name: PrometheusStorageNearCap stays quiet just below 80 % of the cap
     interval: 5m
