@@ -25,3 +25,26 @@ tests:
             exp_annotations:
               summary: Monitoring is alive
               description: Always firing; healthchecks.io raises the alarm when it stops arriving.
+  - name: AlertmanagerNotificationsFailing fires when Telegram deliveries fail
+    interval: 1m
+    input_series:
+      - series: 'alertmanager_notifications_failed_total{job="alertmanager", instance="monitoring", integration="telegram", reason="clientError"}'
+        values: '0 0 0 1 1 1 1 1 1 1 1 1'
+      - series: 'alertmanager_notifications_failed_total{job="alertmanager", instance="monitoring", integration="webhook", reason="other"}'
+        values: '0 5 10 15 20 25 30 35 40 45 50 55'
+    alert_rule_test:
+      - alertname: AlertmanagerNotificationsFailing
+        eval_time: 2m
+        exp_alerts: []
+      - alertname: AlertmanagerNotificationsFailing
+        eval_time: 4m
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              instance: monitoring
+            exp_annotations:
+              summary: Alertmanager can't deliver to Telegram
+              description: Telegram notifications are failing; check the bot token and chat ID in the secrets folder on monitoring.
+      - alertname: AlertmanagerNotificationsFailing
+        eval_time: 11m
+        exp_alerts: []

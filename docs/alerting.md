@@ -1,6 +1,6 @@
 # Alerting: Telegram, healthchecks.io and the secret files
 
-Alerts go from Prometheus to Alertmanager on **monitoring**. The **Watchdog** pings healthchecks.io every minute, so healthchecks.io raises the alarm when monitoring itself can't. The spec is #36.
+Alerts go from Prometheus to Alertmanager on **monitoring**, then to one Telegram group. The **Watchdog** pings healthchecks.io every minute, so healthchecks.io raises the alarm when monitoring itself can't. The spec is #36.
 
 ## Telegram group and healthchecks.io
 
@@ -40,6 +40,13 @@ After changing a file, restart Alertmanager (`docker restart alertmanager`) so n
 | Alert | Goes to | Repeats |
 |---|---|---|
 | `Watchdog` | healthchecks.io ping URL only | every minute |
+| `AlertmanagerNotificationsFailing` | healthchecks.io `/fail` only | when it fires again |
+| `severity=critical` | Telegram, with sound | every 4 h |
+| `severity=warning` | Telegram, silent | every 24 h |
+
+- One message per `alertname` + machine, about 30 s after the first alert fires; Telegram also gets a ✅ resolved message.
+- Hidden while the cause is alerting: everything else on a machine while its `HostDown` fires (except the Watchdog and the delivery check), `NASShareMissing` while truenas's NFS probe is down, and a warning while the critical with the same name and machine fires.
+- After a `/fail` ping, the next Watchdog ping turns the check green again within a minute: expect one "down" and one "up" message from healthchecks.io.
 
 ## Tests
 
@@ -50,3 +57,12 @@ After changing a file, restart Alertmanager (`docker restart alertmanager`) so n
 
 - healthchecks.io stays green after a deploy.
 - Stop Alertmanager: a healthchecks.io message arrives within about 6 minutes.
+- A test alert reaches Telegram, then its resolved message:
+
+  ```bash
+  docker exec alertmanager amtool alert add TestAlert severity=warning instance=monitoring \
+    --annotation=description="Test, ignore" --end="$(date -u -d '+2 min' +%Y-%m-%dT%H:%M:%SZ)" \
+    --alertmanager.url=http://localhost:9093
+  ```
+
+- A wrong `telegram_chat_id` makes healthchecks.io report a failure once Alertmanager's retries run out (up to about 5 minutes).

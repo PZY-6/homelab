@@ -1,0 +1,12 @@
+{{/* Telegram HTML: every value from labels or annotations goes through "html", or a "<" breaks the message */}}
+{{ define "telegram.message" -}}
+{{ if eq .Status "resolved" }}✅{{ else if eq .CommonLabels.severity "critical" }}🔴{{ else }}🟡{{ end }} <b>{{ .CommonLabels.severity | html }} {{ .CommonLabels.alertname | html }}</b>{{ if eq .Status "resolved" }} resolved{{ end }}
+{{ range .Alerts.Firing }}{{ template "telegram.alert" . }}
+{{ end }}{{ range .Alerts.Resolved }}✅ {{ template "telegram.alert" . }}
+{{ end }}
+<a href="{{ .ExternalURL }}/#/silences/new?filter=%7Balertname%3D%22{{ .CommonLabels.alertname | urlquery }}%22%2Cinstance%3D%22{{ .CommonLabels.instance | urlquery }}%22%7D">Silence</a> · <a href="{{ (index .Alerts 0).GeneratorURL | html }}">Graph</a>
+{{- end }}
+
+{{ define "telegram.alert" -}}
+{{ with .Labels.service }}<b>{{ . | html }}</b> on {{ end }}{{ .Labels.instance | html }}{{ if and .Labels.container (ne .Labels.container .Labels.service) }} ({{ .Labels.container | html }}){{ end }}: {{ .Annotations.description | html }}
+{{- end }}

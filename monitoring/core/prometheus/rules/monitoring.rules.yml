@@ -10,3 +10,12 @@ groups:
         annotations:
           summary: Monitoring is alive
           description: Always firing; healthchecks.io raises the alarm when it stops arriving.
+
+      # Routed only to healthchecks.io /fail: Telegram can't carry news of its own failure
+      - alert: AlertmanagerNotificationsFailing
+        expr: sum by (instance) (increase(alertmanager_notifications_failed_total{integration="telegram"}[5m])) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: Alertmanager can't deliver to Telegram
+          description: Telegram notifications are failing; check the bot token and chat ID in the secrets folder on monitoring.

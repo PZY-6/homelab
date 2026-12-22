@@ -1,2 +1,7 @@
 # Routing tests, run in CI by amtool: one case per line, "<expected receivers, comma-separated> <label=value>..."
 healthchecks-ping alertname=Watchdog severity=none instance=monitoring
+healthchecks-fail alertname=AlertmanagerNotificationsFailing severity=critical instance=monitoring
+telegram-critical alertname=ServiceDown severity=critical instance=docker-host service=jellyfin
+telegram-critical alertname=DiskFull severity=critical instance=monitoring
+telegram-warning alertname=DiskFull severity=warning instance=monitoring
+telegram-warning alertname=TargetDown severity=warning instance=docker-host
