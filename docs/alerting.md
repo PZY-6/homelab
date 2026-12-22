@@ -1,6 +1,6 @@
 # Alerting: Telegram, healthchecks.io and the secret files
 
-Alerts go from Prometheus to Alertmanager on **monitoring**, then to one Telegram group. The **Watchdog** pings healthchecks.io every minute, so healthchecks.io raises the alarm when monitoring itself can't. The spec is #36.
+Alerts go from Prometheus to Alertmanager on **monitoring**, then to one Telegram group. The **Watchdog** pings healthchecks.io every minute, so healthchecks.io raises the alarm when monitoring itself can't. Proxmox sends its own job errors to the same group. The spec is #36.
 
 ## Telegram group and healthchecks.io
 
@@ -48,6 +48,35 @@ After changing a file, restart Alertmanager (`docker restart alertmanager`) so n
 - Hidden while the cause is alerting: everything else on a machine while its `HostDown` fires (except the Watchdog and the delivery check), `NASShareMissing` while truenas's NFS probe is down, and a warning while the critical with the same name and machine fires.
 - After a `/fail` ping, the next Watchdog ping turns the check green again within a minute: expect one "down" and one "up" message from healthchecks.io.
 
+## Proxmox job errors
+
+Proxmox 9 posts its own `error` notifications (failed backups, replication, fencing) straight to the same group, without Alertmanager. It's set up by hand in the UI, **Datacenter → Notifications**; the token lives only in the target's secret store.
+
+Target **Webhook** `telegram`:
+
+| Field | Value |
+|---|---|
+| Method | `POST` |
+| URL | `https://api.telegram.org/bot{{ secrets.token }}/sendMessage` |
+| Headers | `Content-Type: application/json` |
+| Secrets | `token` = the Alertmanager bot's token, `chat_id` = the group's chat ID |
+
+Body:
+
+```json
+{
+  "chat_id": "{{ secrets.chat_id }}",
+  "text": "🔴 Proxmox {{ fields.hostname }}: {{ escape title }}"
+}
+```
+
+- Only the title is sent: a failed backup's message carries the job log, and Telegram rejects anything over 4096 characters, so the alert would be lost. The full log still goes to `mail-to-root`.
+- No `parse_mode`: Telegram treats the text as plain, so no HTML escaping is needed; `escape` keeps the JSON valid.
+
+Matcher `errors-to-telegram`: match severity `error` only, any type, target `telegram`. `default-matcher` → `mail-to-root` stays as it is; successful backups are `info`, so they never reach Telegram.
+
+A failed delivery here only shows in the Proxmox task log: `AlertmanagerNotificationsFailing` doesn't see it.
+
 ## Tests
 
 - `prometheus/rules/<area>.rules.yml` each need an `<area>.test.yml` beside them (promtool); CI fails a rules file without one.
@@ -66,3 +95,4 @@ After changing a file, restart Alertmanager (`docker restart alertmanager`) so n
   ```
 
 - A wrong `telegram_chat_id` makes healthchecks.io report a failure once Alertmanager's retries run out (up to about 5 minutes).
+- Proxmox: the **Test** button on the `telegram` target delivers a message (it skips the matchers). A backup to a missing storage checks the matcher end to end.
