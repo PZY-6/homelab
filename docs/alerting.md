@@ -90,6 +90,10 @@ A failed delivery here only shows in the Proxmox task log: `AlertmanagerNotifica
 | containers | `ContainerRestartLoop` | warning | a container restarts more than 3 times in 15 min |
 | monitoring | `PrometheusStorageNearCap` | warning | Prometheus storage is above 80 % of its size cap for 1 h |
 | monitoring | `TrueNASMetricsStale` | warning | truenas hasn't pushed metrics for 10 min |
+| storage | `DiskFull` | critical / warning | a file system on docker-host, monitoring or chromebox4 is above 90 % / 80 % full for 5 min (`/boot`, EFI, tmpfs, fuse and NFS excluded) |
+| storage | `NASPoolFull` | critical / warning | truenas's pool `main` is above 70 % / 60 % full for 5 min |
+| storage | `ThinPoolFull` | critical | the Proxmox storage `local-lvm` is above 85 % full for 5 min |
+| storage | `NASShareMissing` | critical | `/mnt/data` or `/mnt/immich` is absent from docker-host's file systems, or reports a device error, for 5 min |
 
 - `HostDown` carries only `instance`, so it hides everything else on that machine. On docker-host it also fires while Docker is held back at boot by missing shares: see [NAS down at boot](docker-host-nfs.md#nas-down-at-boot).
 - One `HostDown` rule covers every machine, with the description picked by `instance`: `promtool check config` fails on several rules with the same name and labels.
@@ -97,6 +101,12 @@ A failed delivery here only shows in the Proxmox task log: `AlertmanagerNotifica
 - `PrometheusStorageNearCap` compares blocks + head chunks + WAL (what the size cap counts) to the configured cap, read from `prometheus_tsdb_retention_limit_bytes`, so it follows a change of `--storage.tsdb.retention.size`; with no size cap set it never fires.
 - Loki has no size cap, only 14 days of retention: its disk use is covered by `DiskFull` on **monitoring**'s `/` (#49).
 - `GuestNotBackedUp` reads Proxmox's count of guests not covered by any backup job; it's 0 when every VM is in a job.
+- A critical/warning pair shares one `alertname` and differs only in `severity`, so the critical hides the warning.
+- **Pool fill.** An NFS mount reports each dataset as its own used space plus the pool's free space, so its used % isn't the pool's (that's why `DiskFull` skips NFS). `NASPoolFull` computes `1 − free / usable`:
+  - "free" is the space available on `/mnt/data`, the same on every dataset of the pool;
+  - "usable" is a constant in the rule, pool `main`'s used + available from `zfs list -Hp -o used,avail main` on truenas: 8037493529168 bytes on 2026-12-18. Rerun it and update the rule when disks change.
+  - It reads docker-host's mount, so it goes quiet while the share is missing; `NASShareMissing` covers that.
+- `NASShareMissing` links [NAS down at boot](docker-host-nfs.md#nas-down-at-boot). It's hidden while truenas's NFS probe fails (that `ServiceDown` is the cause) and while docker-host's `HostDown` fires (no node exporter, so every mount looks absent). A share stuck on a `hard` mount shows as a device error: node-exporter gives up on it after 5 s.
 
 ## Tests
 
@@ -120,4 +130,18 @@ A failed delivery here only shows in the Proxmox task log: `AlertmanagerNotifica
   - `docker stop metube`: a 🔴 `ServiceDown` arrives about 5½ minutes later, and a ✅ resolved one after `docker start metube`.
   - A probe to a closed port fires: a stopped container's port refuses connections, so the `metube` check above is that case (Prometheus shows `probe_success{service="metube"} 0` within a minute).
   - `docker stop metube node-exporter`: one 🔴 `HostDown` for docker-host arrives, and no `ServiceDown` for metube while it fires. Start `metube` before `node-exporter`, or its `ServiceDown` arrives once `HostDown` clears.
+- `DiskFull`, on monitoring, with a small throwaway file system (node-exporter sees new mounts):
+
+  ```bash
+  truncate -s 200M /tmp/fill.img && mkfs.ext4 -q -m 0 /tmp/fill.img
+  sudo mkdir -p /mnt/fill-test && sudo mount -o loop /tmp/fill.img /mnt/fill-test
+  size=$(df --output=size -B1 /mnt/fill-test | tail -1)
+  sudo fallocate -l $((size * 85 / 100)) /mnt/fill-test/fill   # a 🟡 warning about 5½ minutes later
+  sudo fallocate -l $((size * 95 / 100)) /mnt/fill-test/fill   # a 🔴 critical; the warning stays hidden while it fires
+  sudo umount /mnt/fill-test && rm /tmp/fill.img               # both resolve
+  ```
+
+- Storage, during the [NAS down at boot](docker-host-nfs.md#nas-down-at-boot) test, the alerts arrive in this order:
+  1. `ServiceDown` nfs on truenas while truenas is down, with no `NASShareMissing`;
+  2. `HostDown` docker-host once truenas is back but Docker is still waiting for its manual start.
 - Proxmox: the **Test** button on the `telegram` target delivers a message (it skips the matchers). A backup to a missing storage checks the matcher end to end.

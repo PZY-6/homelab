@@ -7,3 +7,7 @@ telegram-warning alertname=DiskFull severity=warning instance=monitoring
 telegram-warning alertname=TargetDown severity=warning instance=docker-host
 telegram-critical alertname=HostDown severity=critical instance=truenas
 telegram-critical alertname=ServiceDown severity=critical instance=truenas service=nfs
+telegram-critical alertname=NASPoolFull severity=critical instance=truenas pool=main
+telegram-warning alertname=NASPoolFull severity=warning instance=truenas pool=main
+telegram-critical alertname=ThinPoolFull severity=critical instance=chromebox4
+telegram-critical alertname=NASShareMissing severity=critical instance=docker-host mountpoint=/mnt/data
