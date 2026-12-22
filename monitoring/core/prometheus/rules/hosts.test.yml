@@ -100,14 +100,17 @@ tests:
         eval_time: 15m
         exp_alerts: []
 
-  - name: HostDown stays quiet for truenas when its probes fail at different times
+  - name: HostDown stays quiet for truenas when both probes fail together for less than 5m
     interval: 1m
     input_series:
       - series: 'probe_success{job="blackbox-http", instance="truenas", service="truenas"}'
-        values: '0x4 1x15'
+        values: '0x6 1x13'
       - series: 'probe_success{job="blackbox-tcp", instance="truenas", service="nfs"}'
         values: '1x3 0x16'
     alert_rule_test:
+      - alertname: HostDown
+        eval_time: 7m
+        exp_alerts: []
       - alertname: HostDown
         eval_time: 15m
         exp_alerts: []

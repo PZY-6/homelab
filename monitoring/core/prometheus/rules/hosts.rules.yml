@@ -1,7 +1,7 @@
 groups:
   - name: hosts
     rules:
-      # One rule, labels reduced to instance: promtool rejects same-named rules with equal labels, and HostDown hides its machine's other alerts
+      # One rule for every machine, labelled only by instance (docs/alerting.md)
       - alert: HostDown
         expr: |
           max by (instance) (up{job="node"}) == 0

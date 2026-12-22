@@ -7,7 +7,7 @@ groups:
         labels:
           severity: critical
         annotations:
-          summary: "{{ $labels.service }} is down"
+          summary: "{{ $labels.service }} on {{ $labels.instance }} is down"
           description: It hasn't answered its probe for 5 minutes.
 
       # Node exporters are covered by HostDown, critical

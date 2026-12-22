@@ -27,7 +27,7 @@ tests:
               service: jellyfin
               container: jellyfin
             exp_annotations:
-              summary: jellyfin is down
+              summary: jellyfin on docker-host is down
               description: It hasn't answered its probe for 5 minutes.
           - exp_labels:
               severity: critical
@@ -35,7 +35,7 @@ tests:
               instance: truenas
               service: nfs
             exp_annotations:
-              summary: nfs is down
+              summary: nfs on truenas is down
               description: It hasn't answered its probe for 5 minutes.
 
   - name: ServiceDown resolves when the probe succeeds again
@@ -54,7 +54,7 @@ tests:
               service: grafana
               container: grafana
             exp_annotations:
-              summary: grafana is down
+              summary: grafana on monitoring is down
               description: It hasn't answered its probe for 5 minutes.
       - alertname: ServiceDown
         eval_time: 8m
