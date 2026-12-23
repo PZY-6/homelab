@@ -6,6 +6,7 @@ name: immich
 #     TrueNAS database (dumps are pg18; the upstream image is pg14).
 #   - Intel QuickSync (server) and OpenVINO (machine learning) via /dev/dri.
 #   - Model cache stored under /opt/stacks/immich instead of a named volume.
+#   - Server /cache mounted ahead of v4, which recommends it.
 # Server and machine-learning images must always be on the same version.
 # All four containers carry homelab.service: immich, so monitoring shows
 # them as one service (GLOSSARY.md).
@@ -18,6 +19,8 @@ services:
     image: ghcr.io/immich-app/immich-server:v3.4.3@sha256:28d427a66d98fd2812211fb596639eab213d3450472b458601cf8de8d2e81440
     volumes:
       - ${UPLOAD_LOCATION}:/data
+      # Ephemeral re-downloadable data (v4 migration guide): local disk, never NFS
+      - ./cache:/cache
       - /etc/localtime:/etc/localtime:ro
     env_file:
       - .env
