@@ -136,6 +136,10 @@ services:
       # Renovate handles updates
       GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
       GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      # Preinstalled since 13.4, useful only with Grafana Cloud's Assistant
+      GF_PLUGINS_DISABLE_PLUGINS: grafana-assistantonboarding-app
+      # Else preinstalled plugins self-update on start, bypassing Renovate
+      GF_PLUGINS_PREINSTALL_AUTO_UPDATE: "false"
     ports:
       - "3000:3000"
     volumes:
