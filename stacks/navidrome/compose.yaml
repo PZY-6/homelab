@@ -20,4 +20,8 @@ services:
       # Prometheus metrics (library totals, scans, requests) on :4533/metrics,
       # no auth (LAN/Tailscale only, like every exporter here)
       ND_PROMETHEUS_ENABLED: "true"
+      ND_BACKUP_PATH: /data/backup
+      # UTC: lands before the 04:00 Europe/Rome Proxmox backup, so each copy is inside it
+      ND_BACKUP_SCHEDULE: "30 1 * * *"
+      ND_BACKUP_COUNT: "7"
     restart: unless-stopped
