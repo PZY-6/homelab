@@ -1,12 +1,11 @@
 name: immich
 
-# Based on the official Immich v3.4.1 docker-compose.yml.
+# Based on the official Immich v4.0.1 docker-compose.yml.
 # Differences from upstream:
 #   - Postgres 18 + VectorChord 1.1.1 + pgvector 0.8.5 to match the migrated
-#     TrueNAS database (dumps are pg18; the upstream image is pg14).
+#     TrueNAS database (dumps are pg18; the upstream image is pg19).
 #   - Intel QuickSync (server) and OpenVINO (machine learning) via /dev/dri.
 #   - Model cache stored under /opt/stacks/immich instead of a named volume.
-#   - Server /cache mounted ahead of v4, which recommends it.
 # Server and machine-learning images must always be on the same version.
 # All four containers carry homelab.service: immich, so monitoring shows
 # them as one service (GLOSSARY.md).
