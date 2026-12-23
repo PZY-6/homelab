@@ -8,7 +8,7 @@ services:
     container_name: metube
     labels:
       homelab.service: metube
-    image: ghcr.io/alexta69/metube:2026.12.08@sha256:7d9fb5ca18753f59b9f1f932f1a4316b102193ae3dadf35e2bcb7b06467a1182
+    image: ghcr.io/alexta69/metube:2026.12.17@sha256:a1e9f7e68fe269eaacd4d6cead981dc2c740f8fe338e1064041a61bd80f65bf8
     environment:
       TZ: ${TZ}
       PUID: "568"
