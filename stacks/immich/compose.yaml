@@ -19,7 +19,7 @@ services:
     image: ghcr.io/immich-app/immich-server:v3.4.3@sha256:28d427a66d98fd2812211fb596639eab213d3450472b458601cf8de8d2e81440
     volumes:
       - ${UPLOAD_LOCATION}:/data
-      # Ephemeral re-downloadable data (v4 migration guide): local disk, never NFS
+      # Ephemeral re-downloadable data: local disk, never NFS
       - ./cache:/cache
       - /etc/localtime:/etc/localtime:ro
     env_file:
