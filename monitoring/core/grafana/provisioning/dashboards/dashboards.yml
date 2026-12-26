@@ -6,7 +6,7 @@ providers:
     type: file
     folder: Homelab
     folderUid: homelab
-    disableDeletion: true
+    disableDeletion: false
     allowUiUpdates: false
     updateIntervalSeconds: 30
     options:

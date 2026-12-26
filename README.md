@@ -48,6 +48,7 @@ Proxmox VE (Asus Chromebox 4)
 - PRs that only pin or refresh a digest merge automatically once `validate` passes.
 - Version bumps are reviewed by hand: read the release notes, then merge.
 - Major image upgrades need approval on the Dependency Dashboard issue.
+- Grafana's Alertmanager plugin (`GF_PLUGINS_PREINSTALL_SYNC` in `monitoring/core/compose.yaml`) is pinned by hand: Renovate can't track grafana.com plugins ([docs/dashboards.md](docs/dashboards.md#the-alert-list-plugin)).
 - Database images (e.g. Immich's Postgres) are never updated by Renovate. They change only by hand, with a dump and restore.
 - Immich server and machine-learning images are updated together in one PR.
 - Renovate commits through the GitHub API, so its commits show as Verified.

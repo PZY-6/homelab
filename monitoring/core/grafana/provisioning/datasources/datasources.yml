@@ -29,7 +29,7 @@ datasources:
       implementation: prometheus
       handleGrafanaManagedAlerts: false
 
-  # Panels can't query the core Alertmanager data source: this plugin's can
+  # Panels can't query Grafana's built-in Alertmanager data source, but can query this plugin's
   - name: Alertmanager alerts
     uid: alertmanager-alerts
     type: camptocamp-prometheus-alertmanager-datasource

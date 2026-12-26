@@ -5,15 +5,15 @@ Grafana on **monitoring** loads its dashboards from this repo and nowhere else. 
 ## How provisioning works
 
 - Each dashboard is a plain JSON file in `monitoring/core/grafana/dashboards/`, one file per dashboard, named after its UID.
-- The provider `monitoring/core/grafana/provisioning/dashboards/dashboards.yml` puts them all in one folder, **Homelab**, with `allowUiUpdates: false`: Grafana refuses to save them from the UI, and a deploy never loses an edit made there. It also has `disableDeletion: true`, so they can't be deleted from the UI.
+- The provider `monitoring/core/grafana/provisioning/dashboards/dashboards.yml` puts them all in one folder, **Homelab**, with `allowUiUpdates: false`: Grafana refuses to save or delete them from the UI, so a deploy never loses an edit made there.
 - The deploy copies the files to `/opt/monitoring/core/grafana/dashboards/` and restarts the core stack. Grafana also re-reads the folder every 30 s.
-- Removing a file from the repo doesn't remove the dashboard: the deploy's rsync never deletes. Delete it on monitoring by hand too.
+- Removing a file from the repo doesn't remove the dashboard: the deploy's rsync never deletes. Delete the file on monitoring too (`/opt/monitoring/core/grafana/dashboards/`); Grafana then removes the dashboard.
 - Grafana's home page is the Overview, from `GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH` in `compose.yaml`. Grafana renders it from the same file at `/d/default-home-dashboard/…`, and that page can't be saved either.
 - Data sources are referenced by their fixed UIDs from `provisioning/datasources/datasources.yml`: `prometheus`, `loki`, `alertmanager`, `alertmanager-alerts`.
 
 ### Conventions
 
-- A fixed `uid`, never changed: links from other dashboards, Telegram and these docs use it. Planned: `homelab-overview`, `homelab-service`, `homelab-containers`, `homelab-truenas`, `node-exporter-full`, `proxmox`.
+- A fixed `uid`, never changed: links from other dashboards, Telegram and these docs use it. The ones still to come (#73): `homelab-service`, `homelab-containers`, `homelab-truenas`, `node-exporter-full`, `proxmox`.
 - Tagged `homelab`, with a dashboard-links dropdown on that tag, so every dashboard links to the others.
 - Our own dashboards default to the last 6 h and refresh every 30 s, the scrape interval.
 - Labels as in [GLOSSARY.md](../GLOSSARY.md): `instance` is the machine, `service` and `container` as on probes, containers and logs.
@@ -23,13 +23,14 @@ Grafana on **monitoring** loads its dashboards from this repo and nowhere else. 
 Panels can't query Grafana's built-in Alertmanager data source: it only drives the Alerting pages (silences, Choose Alertmanager). The Overview's alert table uses the [camptocamp Alertmanager data source](https://grafana.com/grafana/plugins/camptocamp-prometheus-alertmanager-datasource/) instead, as `alertmanager-alerts`, which reads Alertmanager's `/api/v2/alerts`.
 
 - It's installed at Grafana's start from `GF_PLUGINS_PREINSTALL_SYNC` in `compose.yaml`, pinned to a version. Renovate can't track grafana.com plugins: check its changelog when updating Grafana, and bump the version there by hand.
+- Grafana doesn't start if the download fails, so the first start, a version bump or a new `grafana-data` volume needs grafana.com reachable. Later restarts use the copy already in the volume.
 - It reports an alert's state as `active` or `suppressed`, not which of silenced or inhibited: Alertmanager's UI shows that.
 
 ## Editing a dashboard
 
 1. In Grafana, open the dashboard from **Dashboards → Homelab** and save a scratch copy of it in another folder (**Edit → Save dashboard → Save as copy**): provisioned dashboards can't be saved.
 2. Edit the copy.
-3. **Export → Export as JSON**, with **Export for sharing externally** off: it would replace the data source UIDs with `${DS_…}` placeholders.
+3. **Export → Export as JSON**, in the classic model (not the V2 resource: the check needs a top-level `uid`), with the option to share it with another instance off: it would replace the data source UIDs with `${DS_…}` placeholders.
 4. Replace the file in `monitoring/core/grafana/dashboards/` with the export, and set back the original `uid` and `title` (the copy has its own).
 5. Open a PR; once merged, delete the scratch copy.
 
@@ -42,7 +43,9 @@ A new dashboard follows the same steps, with a new file and a new UID, and a lin
 - be valid JSON;
 - have a non-empty `uid` no other dashboard uses;
 - contain no `${DS_` placeholder;
-- reference only the provisioned data source UIDs (and Grafana's built-in ones).
+- reference data sources only by the provisioned UIDs (or Grafana's built-in ones), never by name, variable or no UID at all.
+
+It reads subfolders too, like Grafana.
 
 ## Dashboards
 
@@ -67,8 +70,8 @@ A new dashboard follows the same steps, with a new file and a new UID, and a lin
   docker logs grafana 2>&1 | grep -iE 'provision|plugin' | grep -iE 'level=(error|warn)'
   ```
 
-- With everything up, all 4 machine tiles and 16 service tiles are green.
+- With everything up, every machine and service tile is green (4 and 16 in December 2026).
 - On docker-host, `docker stop metube`: its tile turns red within about a minute; `docker start metube` turns it green again.
-- The Active alerts table matches Alertmanager's UI (`http://monitoring:9093`), apart from the `Watchdog`. The metube test above shows `ServiceDown` there about 5½ minutes after the stop; a silence on it turns its state to `suppressed`.
+- The Active alerts table matches Alertmanager's UI (`http://monitoring:9093`, with **Silenced** and **Inhibited** ticked), apart from the `Watchdog`. The metube test above shows `ServiceDown` there about 5½ minutes after the stop; a silence on it turns its state to `suppressed`.
 - Each disk-space bar is the colour its alert would be: compare with the thresholds above, or with the `DiskFull` test in [alerting.md](alerting.md#live-checks), whose throwaway file system shows up in **File systems**.
 - A PR with a dashboard that breaks one rule (bad JSON, a duplicate UID, a leftover `${DS_PROMETHEUS}`, an unknown data source UID) fails `validate`.

@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 # Checks every provisioned Grafana dashboard before it can reach Grafana: docs/dashboards.md
 set -euo pipefail
-shopt -s nullglob
+shopt -s nullglob globstar
 
 grafana=monitoring/core/grafana
-dashboards=("$grafana"/dashboards/*.json)
+# Grafana also reads subfolders
+dashboards=("$grafana"/dashboards/**/*.json)
 if [ "${#dashboards[@]}" -eq 0 ]; then
   echo "::error::No dashboards found in $grafana/dashboards/"
   exit 1
 fi
 
-# Provisioned data source UIDs, plus Grafana's built-in ones
-known="$(sed -n 's/^ *uid: *//p' "$grafana"/provisioning/datasources/*.yml \
+known_uids="$(sed -n 's/^ *uid: *//p' "$grafana"/provisioning/datasources/*.yml \
   | jq -Rn '[inputs] + ["-- Grafana --", "-- Mixed --", "-- Dashboard --", "grafana"]')"
 
 failed=0
@@ -29,12 +29,12 @@ for f in "${dashboards[@]}"; do
     else
       uids[$uid]="$f"
     fi
-    # A string datasource is a name or a variable, never one of the fixed UIDs
-    unknown="$(jq -r --argjson known "$known" '
-      [.. | objects | select(has("datasource")) | .datasource
-        | if type == "object" then .uid else . end | strings]
+    # A string is a name or a variable, and an object without uid means "the default": neither is a fixed UID
+    unknown="$(jq -r --argjson known "$known_uids" '
+      [.. | objects | select(has("datasource")) | .datasource | select(. != null)
+        | if type == "object" then (.uid // "(no uid)") else . end | tostring]
       | unique - $known | join(", ")' "$f")"
-    [ -z "$unknown" ] || errors+=("uses unknown data sources: $unknown (known: $(jq -r 'join(", ")' <<<"$known"))")
+    [ -z "$unknown" ] || errors+=("uses unknown data sources: $unknown (known: $(jq -r 'join(", ")' <<<"$known_uids"))")
   fi
   # Left by "Export for sharing externally": Grafana can't resolve it when provisioning
   if grep -qF "\${DS_" "$f"; then
