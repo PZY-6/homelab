@@ -27,15 +27,13 @@ discovery.relabel "containers" {
     source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
     target_label  = "stack"
   }
-  // The service the container belongs to, from its homelab.service label
-  // (GLOSSARY.md); none for plumbing
+  // Plumbing has no homelab.service label, so no service (GLOSSARY.md)
   rule {
     source_labels = ["__meta_docker_container_label_homelab_service"]
     regex         = "(.+)"
     target_label  = "service"
   }
-  // Dockge isn't deployed from this repo, so it has no homelab.service.
-  // Keep in sync with the cadvisor job in monitoring/core/prometheus/prometheus.yml.
+  // Dockge isn't deployed from this repo; keep in sync with the cadvisor job in monitoring/core/prometheus/prometheus.yml
   rule {
     source_labels = ["container", "service"]
     regex         = "dockge;"
