@@ -16,7 +16,10 @@ Renovate / me ──PR──▶ GitHub Actions: validate (required check)
                           │ 4. ssh: docker compose up -d
                           ▼
 Proxmox VE (Asus Chromebox 4)
- ├─ Ubuntu VM "monitoring" (Docker; monitoring stack, being built)
+ ├─ Ubuntu VM "monitoring" (Docker)
+ │   ├─ core          (Prometheus, Alertmanager, blackbox, Loki, Grafana, exporters)
+ │   ├─ agent         (cAdvisor, Alloy → core, for monitoring's own containers)
+ │   └─ node-exporter
  └─ Ubuntu VM "docker-host" (Docker, Dockge UI)
      ├─ jellyfin   (Intel QuickSync via /dev/dri)
      ├─ navidrome

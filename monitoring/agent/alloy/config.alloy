@@ -1,0 +1,83 @@
+// Alloy on monitoring: container logs and the systemd journal → Loki.
+// Keep in sync with stacks/monitoring-agent/alloy/config.alloy (only the Loki URL and instance differ).
+
+loki.write "monitoring" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+  // Same machine label as in Prometheus (GLOSSARY.md)
+  external_labels = { instance = "monitoring" }
+}
+
+// ---- Container logs ----
+discovery.docker "containers" {
+  host = "unix:///var/run/docker.sock"
+}
+
+// Rules only (targets come from discovery.docker): turn Docker metadata into labels
+discovery.relabel "containers" {
+  targets = []
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+    target_label  = "stack"
+  }
+  // The service the container belongs to, from its homelab.service label
+  // (GLOSSARY.md); none for plumbing
+  rule {
+    source_labels = ["__meta_docker_container_label_homelab_service"]
+    regex         = "(.+)"
+    target_label  = "service"
+  }
+  // Dockge isn't deployed from this repo, so it has no homelab.service.
+  // Keep in sync with the cadvisor job in monitoring/core/prometheus/prometheus.yml.
+  rule {
+    source_labels = ["container", "service"]
+    regex         = "dockge;"
+    target_label  = "service"
+    replacement   = "dockge"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_log_stream"]
+    target_label  = "stream"
+  }
+}
+
+loki.source.docker "containers" {
+  host          = "unix:///var/run/docker.sock"
+  targets       = discovery.docker.containers.targets
+  relabel_rules = discovery.relabel.containers.rules
+  labels        = { job = "docker" }
+  forward_to    = [loki.write.monitoring.receiver]
+}
+
+// ---- System journal (services, SSH, kernel) ----
+loki.relabel "journal" {
+  forward_to = []
+
+  rule {
+    source_labels = ["__journal__systemd_unit"]
+    target_label  = "unit"
+  }
+  rule {
+    source_labels = ["__journal_priority_keyword"]
+    target_label  = "level"
+  }
+  // "kernel" for kernel messages, e.g. hung tasks
+  rule {
+    source_labels = ["__journal__transport"]
+    target_label  = "transport"
+  }
+}
+
+loki.source.journal "system" {
+  max_age       = "12h"
+  relabel_rules = loki.relabel.journal.rules
+  labels        = { job = "journal" }
+  forward_to    = [loki.write.monitoring.receiver]
+}

@@ -1,4 +1,5 @@
-// Alloy on the Docker VM: container logs and the systemd journal → Loki.
+// Alloy on docker-host: container logs and the systemd journal → Loki.
+// Keep in sync with monitoring/agent/alloy/config.alloy (only the Loki URL and instance differ).
 
 loki.write "monitoring" {
   endpoint {

@@ -74,8 +74,9 @@ jobs:
                 --verify.receivers="$receivers" $labels || failed=1
             done < /c/alertmanager/routes.test
             exit $failed' || failed=1
-          dir=stacks/monitoring-agent
-          check alloy "$(image grafana/alloy)" validate /c/alloy/config.alloy
+          for dir in stacks/monitoring-agent monitoring/agent; do
+            check "alloy ($dir)" "$(image grafana/alloy)" validate /c/alloy/config.alloy || failed=1
+          done
           exit "$failed"
 
       - name: Check host configs
