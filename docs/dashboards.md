@@ -40,10 +40,11 @@ A new dashboard follows the same steps, with a new file and a new UID, and a lin
 
 `.github/scripts/check-dashboards.sh` runs on every PR. Each dashboard file must:
 
-- be valid JSON;
-- have a non-empty `uid` no other dashboard uses;
+- be one valid JSON object;
+- have a valid `uid` (1 to 40 letters, digits, `-` or `_`) no other dashboard uses;
 - contain no `${DS_` placeholder;
-- reference data sources only by the provisioned UIDs (or Grafana's built-in ones), never by name, variable or no UID at all.
+- reference data sources only by the provisioned UIDs (or Grafana's built-in ones), never by name, variable or no UID at all;
+- set a data source on every panel with queries (or on each of its queries), query variable and annotation: without one, Grafana silently uses the default.
 
 It reads subfolders too, like Grafana.
 
@@ -64,10 +65,10 @@ It reads subfolders too, like Grafana.
 ## Live checks
 
 - After a deploy, Grafana opens on the Overview. In **Dashboards → Homelab** it's marked provisioned, and saving it is refused.
-- Grafana's log has no provisioning errors:
+- Grafana's log has no provisioning or plugin-install errors (this prints nothing):
 
   ```bash
-  docker logs grafana 2>&1 | grep -iE 'provision|plugin' | grep -iE 'level=(error|warn)'
+  docker logs grafana 2>&1 | grep -E 'logger=(provisioning|plugin\.(installer|backgroundinstaller))' | grep -E 'level=(error|warn)'
   ```
 
 - With everything up, every machine and service tile is green (4 and 16 in December 2026).

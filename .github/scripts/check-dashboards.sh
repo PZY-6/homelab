@@ -18,12 +18,14 @@ failed=0
 declare -A uids=()
 for f in "${dashboards[@]}"; do
   errors=()
-  if ! jq -e 'type == "object"' "$f" >/dev/null 2>&1; then
+  # -s: jq alone accepts several JSON values in one file
+  if ! jq -es 'length == 1 and (.[0] | type == "object")' "$f" >/dev/null 2>&1; then
     errors+=("is not a valid dashboard JSON object")
   else
-    uid="$(jq -r '.uid | strings' "$f")"
+    # Grafana's own UID rule
+    uid="$(jq -r '.uid | strings | select(test("\\A[a-zA-Z0-9_-]{1,40}\\z"))' "$f")"
     if [ -z "$uid" ]; then
-      errors+=("has no uid")
+      errors+=("has no valid uid (1 to 40 letters, digits, - or _)")
     elif [ -n "${uids[$uid]:-}" ]; then
       errors+=("uses uid \"$uid\", like ${uids[$uid]}")
     else
@@ -32,9 +34,17 @@ for f in "${dashboards[@]}"; do
     # A string is a name or a variable, and an object without uid means "the default": neither is a fixed UID
     unknown="$(jq -r --argjson known "$known_uids" '
       [.. | objects | select(has("datasource")) | .datasource | select(. != null)
-        | if type == "object" then (.uid // "(no uid)") else . end | tostring]
-      | unique - $known | join(", ")' "$f")"
+        | if type == "object" then .uid else . end]
+      | unique - $known | map(if . == null then "(no uid)" else tojson end) | join(", ")' "$f")"
     [ -z "$unknown" ] || errors+=("uses unknown data sources: $unknown (known: $(jq -r 'join(", ")' <<<"$known_uids"))")
+    # Without one, Grafana silently queries the default data source; a panel's targets inherit the panel's
+    unset="$(jq -r '
+      [ (.. | objects | select(.targets | arrays) | select(.datasource == null)
+          | select(any(.targets[]; .datasource == null)) | "panel \(.title // .id | tojson)"),
+        (.templating.list[]? | select(.type == "query" and .datasource == null) | "variable \(.name | tojson)"),
+        (.annotations.list[]? | select(.datasource == null) | "annotation \(.name | tojson)") ]
+      | join(", ")' "$f")"
+    [ -z "$unset" ] || errors+=("has queries without a data source: $unset")
   fi
   # Left by "Export for sharing externally": Grafana can't resolve it when provisioning
   if grep -qF "\${DS_" "$f"; then
