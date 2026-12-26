@@ -68,7 +68,7 @@
       "type": "stat",
       "id": 2,
       "title": "Machines",
-      "description": "Node exporter up; truenas is up while its UI or its NFS probe answers, like HostDown.",
+      "description": "Node exporter up; truenas is up while its UI or its NFS probe answers, like HostDown. Shows the state at the end of the selected time range: keep it on Last 6 hours for live status.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -178,7 +178,7 @@
       "type": "stat",
       "id": 4,
       "title": "docker-host",
-      "description": "Probe result now: a tile goes red at the first failed probe, ServiceDown alerts after 5 minutes.",
+      "description": "A tile goes red at the first failed probe, ServiceDown alerts after 5 minutes. Shows the state at the end of the selected time range: keep it on Last 6 hours for live status.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -275,7 +275,7 @@
       "type": "stat",
       "id": 5,
       "title": "truenas",
-      "description": "Probe result now: a tile goes red at the first failed probe, ServiceDown alerts after 5 minutes.",
+      "description": "A tile goes red at the first failed probe, ServiceDown alerts after 5 minutes. Shows the state at the end of the selected time range: keep it on Last 6 hours for live status.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -372,7 +372,7 @@
       "type": "stat",
       "id": 6,
       "title": "chromebox4",
-      "description": "Probe result now: a tile goes red at the first failed probe, ServiceDown alerts after 5 minutes.",
+      "description": "A tile goes red at the first failed probe, ServiceDown alerts after 5 minutes. Shows the state at the end of the selected time range: keep it on Last 6 hours for live status.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -469,7 +469,7 @@
       "type": "stat",
       "id": 7,
       "title": "monitoring",
-      "description": "Probe result now: a tile goes red at the first failed probe, ServiceDown alerts after 5 minutes.",
+      "description": "A tile goes red at the first failed probe, ServiceDown alerts after 5 minutes. Shows the state at the end of the selected time range: keep it on Last 6 hours for live status.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"

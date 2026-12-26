@@ -62,6 +62,8 @@ It reads subfolders too, like Grafana.
 - **Disk space**: bars coloured at the alert thresholds ([alerting.md](alerting.md#rules)): file systems 80 / 90 % (`DiskFull`), the `local-lvm` thin pool 85 % (`ThinPoolFull`), pool `main` 60 / 70 % (`TruenasPoolFull`), Prometheus storage 80 % of its 8 GB cap (`PrometheusStorageNearCap`).
 - **CPU and RAM**: small trends per machine.
 
+Keep the time range on **Last 6 hours** for live status. The tiles and disk-space bars show the state at the end of the selected range, so with a fixed one (e.g. after dragging across a chart) they show an old state, even while refreshing. **Active alerts** ignores the range and always shows what's firing now.
+
 ## Live checks
 
 - After a deploy, Grafana opens on the Overview. In **Dashboards → Homelab** it's marked provisioned, and saving it is refused.
