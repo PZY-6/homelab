@@ -79,6 +79,12 @@ jobs:
           done
           exit "$failed"
 
+      - name: Check dashboards
+        run: |
+          set -euo pipefail
+          shellcheck .github/scripts/check-dashboards.sh
+          .github/scripts/check-dashboards.sh
+
       - name: Check host configs
         # Checked here, never deployed: hosts/ is installed by hand
         run: |

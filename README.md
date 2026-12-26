@@ -42,7 +42,7 @@ Proxmox VE (Asus Chromebox 4)
 
 1. A change arrives as a PR, either from Renovate or written by hand.
 2. `validate` runs `docker compose config` on every stack in `stacks/` and `monitoring/`. It is a required check on `main`.
-3. Merging to `main` triggers `deploy`, but only when `stacks/**`, `monitoring/**` or the workflow changes. Both VMs are deployed on every run; unchanged stacks are left as they are. A stack whose config files changed (e.g. `prometheus.yml`) is restarted so it loads them. For the monitoring stack, `validate` also runs each tool's own config check (`promtool`, `amtool`, blackbox, Loki). `hosts/` gets `systemd-analyze verify` and `shellcheck`, and is never deployed.
+3. Merging to `main` triggers `deploy`, but only when `stacks/**`, `monitoring/**` or the workflow changes. Both VMs are deployed on every run; unchanged stacks are left as they are. A stack whose config files changed (e.g. `prometheus.yml`) is restarted so it loads them. For the monitoring stack, `validate` also runs each tool's own config check (`promtool`, `amtool`, blackbox, Loki) and checks the Grafana dashboards ([docs/dashboards.md](docs/dashboards.md)). `hosts/` gets `systemd-analyze verify` and `shellcheck`, and is never deployed.
 4. Rollback is `git revert <commit>`, which redeploys the previous version. Apps that migrate their database on upgrade (e.g. Navidrome) also need a database backup taken before the merge. Navidrome keeps its last 7 nightly copies in `/opt/stacks/navidrome/backup/`; to take one by hand, run `docker compose run --rm navidrome backup create` in `/opt/stacks/navidrome`.
 
 ## Dependency updates (Renovate)
@@ -51,6 +51,7 @@ Proxmox VE (Asus Chromebox 4)
 - PRs that only pin or refresh a digest merge automatically once `validate` passes.
 - Version bumps are reviewed by hand: read the release notes, then merge.
 - Major image upgrades need approval on the Dependency Dashboard issue.
+- Grafana's Alertmanager plugin (`GF_PLUGINS_PREINSTALL_SYNC` in `monitoring/core/compose.yaml`) is pinned by hand: Renovate can't track grafana.com plugins ([docs/dashboards.md](docs/dashboards.md#the-alert-list-plugin)).
 - Database images (e.g. Immich's Postgres) are never updated by Renovate. They change only by hand, with a dump and restore.
 - Immich server and machine-learning images are updated together in one PR.
 - Renovate commits through the GitHub API, so its commits show as Verified.

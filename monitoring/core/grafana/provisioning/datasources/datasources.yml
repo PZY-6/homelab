@@ -28,3 +28,11 @@ datasources:
     jsonData:
       implementation: prometheus
       handleGrafanaManagedAlerts: false
+
+  # Panels can't query Grafana's built-in Alertmanager data source, but can query this plugin's
+  - name: Alertmanager alerts
+    uid: alertmanager-alerts
+    type: camptocamp-prometheus-alertmanager-datasource
+    access: proxy
+    url: http://alertmanager:9093
+    editable: false
