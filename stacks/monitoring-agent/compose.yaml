@@ -43,6 +43,7 @@ services:
     privileged: true
     devices:
       - /dev/kmsg:/dev/kmsg
+    # Keep the flags in sync with monitoring/agent/compose.yaml
     command:
       - --docker_only=true
       - --housekeeping_interval=30s

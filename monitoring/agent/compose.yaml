@@ -1,8 +1,4 @@
-# Monitoring agents for the monitoring VM's own containers, like
-# stacks/monitoring-agent on docker-host: Prometheus scrapes cAdvisor and
-# Alloy, and Alloy pushes logs to Loki, all over the core stack's network.
-# Host metrics stay in monitoring/node-exporter. Kept out of monitoring/core,
-# whose config changes restart that whole stack.
+# Agents for monitoring's own containers, apart from monitoring/core because its config changes restart that whole stack
 
 x-logging: &logging
   logging:
@@ -22,7 +18,7 @@ services:
     privileged: true
     devices:
       - /dev/kmsg:/dev/kmsg
-    # Same flags as on docker-host, so both machines export the same series
+    # Keep in sync with stacks/monitoring-agent/compose.yaml, so both machines export the same series
     command:
       - --docker_only=true
       - --housekeeping_interval=30s
@@ -59,7 +55,7 @@ services:
     mem_limit: 256m
 
 networks:
-  # monitoring/core's default network: Loki and Prometheus answer there by name
+  # monitoring/core's network, so a fresh VM needs core deployed first (stacks deploy alphabetically)
   default:
     name: core_default
     external: true

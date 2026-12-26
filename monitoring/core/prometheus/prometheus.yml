@@ -89,7 +89,7 @@ scrape_configs:
         regex: (.+)
         target_label: service
       # Dockge isn't deployed from this repo, so it has no homelab.service.
-      # Keep in sync with stacks/monitoring-agent/alloy/config.alloy.
+      # Keep in sync with stacks/monitoring-agent/alloy/config.alloy and monitoring/agent/alloy/config.alloy.
       - source_labels: [container, service]
         regex: dockge;
         target_label: service
