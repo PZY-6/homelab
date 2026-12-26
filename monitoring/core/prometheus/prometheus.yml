@@ -71,7 +71,7 @@ scrape_configs:
       - targets: ["graphite-exporter:9108"]
         labels: { instance: truenas }
 
-  # Per-container metrics (stacks/monitoring-agent)
+  # Per-container metrics (stacks/monitoring-agent, monitoring/agent)
   # Labels as on probes and logs (GLOSSARY.md): container = the Docker
   # name (cAdvisor's "name", kept too), service = the container's
   # homelab.service label from its compose file; none for plumbing.
@@ -79,6 +79,8 @@ scrape_configs:
     static_configs:
       - targets: ["192.168.1.150:8090"]
         labels: { instance: docker-host }
+      - targets: ["cadvisor:8080"]
+        labels: { instance: monitoring }
     metric_relabel_configs:
       - source_labels: [name]
         regex: (.+)
@@ -95,11 +97,13 @@ scrape_configs:
       - action: labeldrop
         regex: container_label_homelab_service
 
-  # The log shipper's own health (stacks/monitoring-agent)
+  # The log shippers' own health (stacks/monitoring-agent, monitoring/agent)
   - job_name: alloy
     static_configs:
       - targets: ["192.168.1.150:12345"]
         labels: { instance: docker-host }
+      - targets: ["alloy:12345"]
+        labels: { instance: monitoring }
 
   # App metrics, one job per service, labelled like probes and containers
   # (GLOSSARY.md). Built-in endpoints, except qBittorrent's, which comes

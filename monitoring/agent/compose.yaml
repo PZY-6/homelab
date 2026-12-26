@@ -1,0 +1,69 @@
+# Monitoring agents for the monitoring VM's own containers, like
+# stacks/monitoring-agent on docker-host: Prometheus scrapes cAdvisor and
+# Alloy, and Alloy pushes logs to Loki, all over the core stack's network.
+# Host metrics stay in monitoring/node-exporter. Kept out of monitoring/core,
+# whose config changes restart that whole stack.
+
+x-logging: &logging
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  # Per-container CPU, memory, network and restarts
+  cadvisor:
+    image: ghcr.io/google/cadvisor:v0.61.1@sha256:4929b70e82079d001d0028b85d6a4dd25ad4666b719455c9542b983489963916
+    container_name: cadvisor
+    restart: unless-stopped
+    <<: *logging
+    # Needs the host's cgroups and devices to measure other containers
+    privileged: true
+    devices:
+      - /dev/kmsg:/dev/kmsg
+    # Same flags as on docker-host, so both machines export the same series
+    command:
+      - --docker_only=true
+      - --housekeeping_interval=30s
+      - --store_container_labels=false
+      - --whitelisted_container_labels=com.docker.compose.project,com.docker.compose.service,homelab.service
+      - --disable_metrics=advtcp,cpu_topology,cpuset,hugetlb,memory_numa,percpu,process,referenced_memory,resctrl,sched,tcp,udp
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    mem_limit: 256m
+
+  # Ships container logs and the system journal (incl. kernel messages) to Loki
+  alloy:
+    image: grafana/alloy:v1.23.0@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
+    container_name: alloy
+    restart: unless-stopped
+    <<: *logging
+    command:
+      - run
+      - --server.http.listen-addr=0.0.0.0:12345
+      - --storage.path=/var/lib/alloy/data
+      - /etc/alloy/config.alloy
+    volumes:
+      - ./alloy:/etc/alloy:ro
+      - alloy-data:/var/lib/alloy/data
+      # Read-only: list containers and read their logs
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /var/log/journal:/var/log/journal:ro
+      - /run/log/journal:/run/log/journal:ro
+      - /etc/machine-id:/etc/machine-id:ro
+    mem_limit: 256m
+
+networks:
+  # monitoring/core's default network: Loki and Prometheus answer there by name
+  default:
+    name: core_default
+    external: true
+
+volumes:
+  # Remembers how far each log was read, so a restart neither loses nor repeats lines
+  alloy-data:
