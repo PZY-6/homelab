@@ -37,11 +37,12 @@ for f in "${dashboards[@]}"; do
         | if type == "object" then .uid else . end]
       | unique - $known | map(if . == null then "(no uid)" else tojson end) | join(", ")' "$f")"
     [ -z "$unknown" ] || errors+=("uses unknown data sources: $unknown (known: $(jq -r 'join(", ")' <<<"$known_uids"))")
-    # Without one, Grafana silently queries the default data source; a panel's targets inherit the panel's
+    # Without one, Grafana silently queries the default data source; a panel's targets inherit the panel's, unless it's Mixed
     unset="$(jq -r '
-      [ (.. | objects | select(.targets | arrays) | select(.datasource == null)
+      [ (.. | objects | select(.targets | arrays)
+          | select(.datasource | . == null or (objects | .uid == "-- Mixed --"))
           | select(any(.targets[]; .datasource == null)) | "panel \(.title // .id | tojson)"),
-        (.templating.list[]? | select(.type == "query" and .datasource == null) | "variable \(.name | tojson)"),
+        (.templating.list[]? | select((.type | IN("query", "adhoc", "groupby")) and .datasource == null) | "variable \(.name | tojson)"),
         (.annotations.list[]? | select(.datasource == null) | "annotation \(.name | tojson)") ]
       | join(", ")' "$f")"
     [ -z "$unset" ] || errors+=("has queries without a data source: $unset")

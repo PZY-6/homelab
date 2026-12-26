@@ -33,7 +33,7 @@ discovery.relabel "containers" {
     regex         = "(.+)"
     target_label  = "service"
   }
-  // Dockge isn't deployed from this repo; keep in sync with the cadvisor job in monitoring/core/prometheus/prometheus.yml
+  // Dockge isn't deployed from this repo, so it has no homelab.service; keep in sync with the cadvisor job in monitoring/core/prometheus/prometheus.yml
   rule {
     source_labels = ["container", "service"]
     regex         = "dockge;"
