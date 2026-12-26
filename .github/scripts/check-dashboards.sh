@@ -12,7 +12,7 @@ if [ "${#dashboards[@]}" -eq 0 ]; then
 fi
 
 known_uids="$(sed -n 's/^ *uid: *//p' "$grafana"/provisioning/datasources/*.yml \
-  | jq -Rn '[inputs] + ["-- Grafana --", "-- Mixed --", "-- Dashboard --", "grafana"]')"
+  | jq -Rn '[inputs] + ["-- Grafana --", "-- Mixed --", "-- Dashboard --", "grafana", "__expr__"]')"
 
 failed=0
 declare -A uids=()

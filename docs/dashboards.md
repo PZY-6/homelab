@@ -43,7 +43,7 @@ A new dashboard follows the same steps, with a new file and a new UID, and a lin
 - be one valid JSON object;
 - have a valid `uid` (1 to 40 letters, digits, `-` or `_`) no other dashboard uses;
 - contain no `${DS_` placeholder;
-- reference data sources only by the provisioned UIDs (or Grafana's built-in ones), never by name, variable or no UID at all;
+- reference data sources only by the provisioned UIDs (or Grafana's built-in ones, expressions included), never by name, variable or no UID at all;
 - set a data source on every panel with queries (or on each of its queries, always for a Mixed panel), query, ad hoc or group-by variable, and annotation: without one, Grafana silently uses the default.
 
 It reads subfolders too, like Grafana.
