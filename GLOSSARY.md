@@ -25,7 +25,7 @@ _Avoid_: NAS (fine in prose), storage server, TrueNAS box
 ## What runs on the machines
 
 **service**:
-Something a person opens or connects to at one address on a machine, e.g. Jellyfin, Sonarr, Dockge, the Proxmox UI. Admin UIs are services too. A service owns one or more **containers**, including helpers nobody opens directly: Immich is one service made of its server, machine learning, Postgres and Redis.
+Something a person or another machine opens or connects to at one address on a machine, e.g. Jellyfin, Sonarr, Dockge, the Proxmox UI, truenas's NFS shares. Admin UIs are services too. A service owns one or more **containers**, including helpers nobody opens directly: Immich is one service made of its server, machine learning, Postgres and Redis.
 _Avoid_: app (fine in prose), stack, UI
 
 **container**:
