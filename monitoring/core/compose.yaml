@@ -140,10 +140,14 @@ services:
       GF_PLUGINS_DISABLE_PLUGINS: grafana-assistantonboarding-app
       # Else preinstalled plugins self-update on start, bypassing Renovate
       GF_PLUGINS_PREINSTALL_AUTO_UPDATE: "false"
+      # The Overview's alert list (docs/dashboards.md); Renovate can't track grafana.com plugins
+      GF_PLUGINS_PREINSTALL_SYNC: camptocamp-prometheus-alertmanager-datasource@2.3.1
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/homelab-overview.json
     ports:
       - "3000:3000"
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro
       - grafana-data:/var/lib/grafana
     depends_on:
       - prometheus

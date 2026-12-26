@@ -1,0 +1,14 @@
+# Dashboards, loaded by Grafana from grafana/dashboards/. Git is the only source: docs/dashboards.md.
+apiVersion: 1
+
+providers:
+  - name: homelab
+    type: file
+    folder: Homelab
+    folderUid: homelab
+    disableDeletion: true
+    allowUiUpdates: false
+    updateIntervalSeconds: 30
+    options:
+      path: /etc/grafana/dashboards
+      foldersFromFilesStructure: false
