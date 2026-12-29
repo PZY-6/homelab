@@ -14,6 +14,9 @@ fi
 known_uids="$(sed -n 's/^ *uid: *//p' "$grafana"/provisioning/datasources/*.yml \
   | jq -Rn '[inputs] + ["-- Grafana --", "-- Mixed --", "-- Dashboard --", "grafana", "__expr__"]')"
 
+# A V2 resource keeps its UID in metadata.name and names data sources by .name, a classic dashboard by .uid
+v2='def v2: .kind == "Dashboard" and (.apiVersion | strings | startswith("dashboard.grafana.app/v2"));'
+
 failed=0
 declare -A uids=()
 for f in "${dashboards[@]}"; do
@@ -23,7 +26,7 @@ for f in "${dashboards[@]}"; do
     errors+=("is not a valid dashboard JSON object")
   else
     # Grafana's own UID rule
-    uid="$(jq -r '.uid | strings | select(test("\\A[a-zA-Z0-9_-]{1,40}\\z"))' "$f")"
+    uid="$(jq -r "$v2"' if v2 then .metadata.name? else .uid end | strings | select(test("\\A[a-zA-Z0-9_-]{1,40}\\z"))' "$f")"
     if [ -z "$uid" ]; then
       errors+=("has no valid uid (1 to 40 letters, digits, - or _)")
     elif [ -n "${uids[$uid]:-}" ]; then
@@ -32,18 +35,26 @@ for f in "${dashboards[@]}"; do
       uids[$uid]="$f"
     fi
     # A string is a name or a variable, and an object without uid means "the default": neither is a fixed UID
-    unknown="$(jq -r --argjson known "$known_uids" '
-      [.. | objects | select(has("datasource")) | .datasource | select(. != null)
-        | if type == "object" then .uid else . end]
+    unknown="$(jq -r --argjson known "$known_uids" "$v2"'
+      (if v2 then "name" else "uid" end) as $ref
+      | [.. | objects | select(has("datasource")) | .datasource | select(. != null)
+        | if type == "object" then .[$ref] else . end]
       | unique - $known | map(if . == null then "(no uid)" else tojson end) | join(", ")' "$f")"
     [ -z "$unknown" ] || errors+=("uses unknown data sources: $unknown (known: $(jq -r 'join(", ")' <<<"$known_uids"))")
     # Without one, Grafana silently queries the default data source; a panel's targets inherit the panel's, unless it's Mixed
-    unset="$(jq -r '
-      [ (.. | objects | select(.targets | arrays)
-          | select(.datasource | . == null or (objects | .uid == "-- Mixed --"))
-          | select(any(.targets[]; .datasource == null)) | "panel \(.title // .id | tojson)"),
-        (.templating.list[]? | select((.type | IN("query", "adhoc", "groupby")) and .datasource == null) | "variable \(.name | tojson)"),
-        (.annotations.list[]? | select(.datasource == null) | "annotation \(.name | tojson)") ]
+    unset="$(jq -r "$v2"'
+      def unset_v2: any(.. | objects | select(.kind | IN("DataQuery", "AdhocVariable", "GroupByVariable")); .datasource == null);
+      if v2 then
+        [ (.spec.elements[]? | select(unset_v2) | "panel \(.spec.title // .spec.id | tojson)"),
+          (.. | objects | .variables? | arrays | .[] | select(unset_v2) | "variable \(.spec.name | tojson)"),
+          (.. | objects | .annotations? | arrays | .[] | select(unset_v2) | "annotation \(.spec.name | tojson)") ]
+      else
+        [ (.. | objects | select(.targets | arrays)
+            | select(.datasource | . == null or (objects | .uid == "-- Mixed --"))
+            | select(any(.targets[]; .datasource == null)) | "panel \(.title // .id | tojson)"),
+          (.templating.list[]? | select((.type | IN("query", "adhoc", "groupby")) and .datasource == null) | "variable \(.name | tojson)"),
+          (.annotations.list[]? | select(.datasource == null) | "annotation \(.name | tojson)") ]
+      end
       | join(", ")' "$f")"
     [ -z "$unset" ] || errors+=("has queries without a data source: $unset")
   fi
