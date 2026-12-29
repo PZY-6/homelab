@@ -151,8 +151,7 @@ scrape_configs:
   # health endpoint ("/" where it has none). Redirects are followed.
   # Labels (see GLOSSARY.md): instance = the machine, service = what's
   # probed, container = the Docker container that answers (none for the
-  # Proxmox and truenas UIs, which aren't containers),
-  # ui = the web UI's Tailscale address, linked from the Service dashboard.
+  # Proxmox and truenas UIs, which aren't containers).
   - job_name: blackbox-http
     metrics_path: /probe
     params:
