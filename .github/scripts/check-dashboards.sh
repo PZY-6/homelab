@@ -15,7 +15,7 @@ known_uids="$(sed -n 's/^ *uid: *//p' "$grafana"/provisioning/datasources/*.yml 
   | jq -Rn '[inputs] + ["-- Grafana --", "-- Mixed --", "-- Dashboard --", "grafana", "__expr__"]')"
 
 # A V2 resource keeps its UID in metadata.name and names data sources by .name, a classic dashboard by .uid
-v2='def v2: .kind == "Dashboard" and (.apiVersion | strings | startswith("dashboard.grafana.app/v2"));'
+v2='def v2: .kind == "Dashboard" and .apiVersion == "dashboard.grafana.app/v2";'
 
 failed=0
 declare -A uids=()
@@ -34,7 +34,7 @@ for f in "${dashboards[@]}"; do
     else
       uids[$uid]="$f"
     fi
-    # A string is a name or a variable, and an object without uid means "the default": neither is a fixed UID
+    # A string is a name or a variable, and an object without a reference means "the default": neither is a fixed UID
     unknown="$(jq -r --argjson known "$known_uids" "$v2"'
       (if v2 then "name" else "uid" end) as $ref
       | [.. | objects | select(has("datasource")) | .datasource | select(. != null)

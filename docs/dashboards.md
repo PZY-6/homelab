@@ -51,7 +51,7 @@ A new dashboard follows the same steps, with a new file and a new UID, and a lin
 - have a valid UID (`uid`, or `metadata.name` in a V2 file; 1 to 40 letters, digits, `-` or `_`) no other dashboard uses;
 - contain no `${DS_` placeholder;
 - reference data sources only by the provisioned UIDs (or Grafana's built-in ones, expressions included), never by display name, variable or no UID at all;
-- set a data source on every panel with queries (or on each of its queries, always for a Mixed panel), query, ad hoc or group-by variable, and annotation: without one, Grafana silently uses the default.
+- set a data source on every panel with queries (or on each of its queries, always for a Mixed panel or in a V2 file), query, ad hoc or group-by variable, and annotation: without one, Grafana silently uses the default.
 
 It reads subfolders too, like Grafana.
 
@@ -76,9 +76,9 @@ Keep the time range on **Last 6 hours** for live status. The tiles and disk-spac
 
 - **Service** lists every probed service, so a new probe in `prometheus.yml` shows up by itself.
 - **Probe**: up or down now, its history, and how long the probe takes.
-- **Containers**: CPU, RAM and restarts of each container with that `service` label, helpers included. Restarts are counted like `ContainerRestartLoop` ([alerting.md](alerting.md#rules)): a deploy doesn't count.
-- **App metrics**: one row each for Immich (both workers), Navidrome, slskd and qBittorrent, shown only for that service.
-- **Logs**: every container of the service, the newest 500 lines of the time range. Some rarely log: qBittorrent only when it starts, so "No data" there is normal.
+- **Containers**: CPU, RAM and restarts of each container with that `service` label, helpers included. Restarts are counted like `ContainerRestartLoop` ([alerting.md](alerting.md#rules)): a recreated container (e.g. an image update) doesn't count, a restarted one does, also when a deploy restarts a stack for a changed config file.
+- **App metrics**: one row each for Immich (both workers), Navidrome, slskd and qBittorrent, shown only for that service. Immich's failed jobs are counted since it last started, not over the time range.
+- **Logs**: every container of the service, the newest 500 lines of the time range. Some rarely log: qBittorrent only when it starts, so "No data" there is normal. Loki keeps 14 days and refuses ranges over about 30.
 
 **Containers** and **Logs** are hidden for services that aren't containers (proxmox, truenas, nfs). A hidden variable, `probe_container`, decides: it's the `container` label on the service's probe, so a stopped container still shows its rows.
 

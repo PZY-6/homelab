@@ -83,7 +83,7 @@
             "text": "",
             "value": ""
           },
-          "refresh": "onDashboardLoad",
+          "refresh": "onTimeRangeChanged",
           "query": {
             "kind": "DataQuery",
             "group": "prometheus",
@@ -116,7 +116,7 @@
             "text": "",
             "value": ""
           },
-          "refresh": "onDashboardLoad",
+          "refresh": "onTimeRangeChanged",
           "query": {
             "kind": "DataQuery",
             "group": "prometheus",
@@ -349,7 +349,7 @@
         "spec": {
           "id": 3,
           "title": "Response time",
-          "description": "How long the whole probe took. A failing probe gives up after 5 s.",
+          "description": "How long the whole probe took. A probe gives up after 5 s at most.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -574,7 +574,7 @@
         "spec": {
           "id": 6,
           "title": "Restarts",
-          "description": "In the selected time range, by the restart policy; a deploy doesn't count, like ContainerRestartLoop.",
+          "description": "In the selected time range, counted like ContainerRestartLoop: a recreated container (e.g. an image update) doesn't count, a restarted one does.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -967,7 +967,7 @@
         "spec": {
           "id": 11,
           "title": "Failed jobs",
-          "description": "In the selected time range, per job.",
+          "description": "Since Immich last started, per job: a counter only appears with its first failure, so counting within the time range would miss it.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -986,7 +986,7 @@
                         "name": "prometheus"
                       },
                       "spec": {
-                        "expr": "round(sum by (failed) (increase(label_replace({job=\"immich\", __name__=~\"immich_jobs_.+_failed_total\"}, \"failed\", \"$1\", \"__name__\", \"immich_jobs_(.+)_failed_total\")[$__range:]))) > 0",
+                        "expr": "label_replace({job=\"immich\", __name__=~\"immich_jobs_.+_failed_total\"}, \"failed\", \"$1\", \"__name__\", \"immich_jobs_(.+)_failed_total\") > 0",
                         "legendFormat": "{{failed}}",
                         "range": false,
                         "instant": true
@@ -1012,7 +1012,7 @@
                   ],
                   "fields": ""
                 },
-                "orientation": "auto",
+                "orientation": "horizontal",
                 "textMode": "value_and_name",
                 "colorMode": "value",
                 "graphMode": "none",
