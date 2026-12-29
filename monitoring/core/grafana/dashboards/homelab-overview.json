@@ -217,6 +217,12 @@
       "fieldConfig": {
         "defaults": {
           "displayName": "${__data.fields.service}",
+          "links": [
+            {
+              "title": "Open ${__data.fields.service}",
+              "url": "/d/homelab-service?var-service=${__data.fields.service:percentencode}&${__url_time_range}"
+            }
+          ],
           "mappings": [
             {
               "type": "value",
@@ -314,6 +320,12 @@
       "fieldConfig": {
         "defaults": {
           "displayName": "${__data.fields.service}",
+          "links": [
+            {
+              "title": "Open ${__data.fields.service}",
+              "url": "/d/homelab-service?var-service=${__data.fields.service:percentencode}&${__url_time_range}"
+            }
+          ],
           "mappings": [
             {
               "type": "value",
@@ -411,6 +423,12 @@
       "fieldConfig": {
         "defaults": {
           "displayName": "${__data.fields.service}",
+          "links": [
+            {
+              "title": "Open ${__data.fields.service}",
+              "url": "/d/homelab-service?var-service=${__data.fields.service:percentencode}&${__url_time_range}"
+            }
+          ],
           "mappings": [
             {
               "type": "value",
@@ -508,6 +526,12 @@
       "fieldConfig": {
         "defaults": {
           "displayName": "${__data.fields.service}",
+          "links": [
+            {
+              "title": "Open ${__data.fields.service}",
+              "url": "/d/homelab-service?var-service=${__data.fields.service:percentencode}&${__url_time_range}"
+            }
+          ],
           "mappings": [
             {
               "type": "value",
