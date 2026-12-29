@@ -75,7 +75,7 @@ Keep the time range on **Last 6 hours** for live status. The tiles and disk-spac
 ### Service
 
 - **Service** lists every probed service, so a new probe in `prometheus.yml` shows up by itself.
-- **Probe**: up or down now, its history, and how long the probe takes.
+- **Probe**: up or down now, its history, and how long the probe takes. Clicking the up/down panel opens the service's web UI in a new tab, at its Tailscale name (so the device needs Tailscale). The address is the `ui` label on the service's probe in `prometheus.yml`; without one (nfs) there's no link.
 - **Containers**: CPU, RAM and restarts of each container with that `service` label, helpers included. Restarts are counted like `ContainerRestartLoop` ([alerting.md](alerting.md#rules)): a recreated container (e.g. an image update) doesn't count, a restarted one does, also when a deploy restarts a stack for a changed config file.
 - **App metrics**: one row each for Immich (both workers), Navidrome, slskd and qBittorrent, shown only for that service. Immich's failed jobs are counted since it last started, not over the time range.
 - **Logs**: every container of the service, the newest 500 lines of the time range. Some rarely log: qBittorrent only when it starts, so "No data" there is normal. Loki keeps 14 days and refuses ranges over about 30.
@@ -98,6 +98,7 @@ There's no logs dashboard: use Grafana's built-in **Drilldown → Logs** to brow
 - With everything up, every machine and service tile is green (4 and 16 in December 2026).
 - On docker-host, `docker stop metube`: its tile turns red within about a minute; `docker start metube` turns it green again.
 - Clicking a service tile opens the Service dashboard with that service selected.
+- In the Service dashboard, clicking the up/down panel opens the service's web UI; for `nfs` it does nothing.
 - In the Service dashboard, `immich` shows its four containers, both workers and logs from all four containers (over the last 7 days: some rarely log); `sonarr` shows no app metrics row; `nfs` and `proxmox` show only their probe.
 - The Active alerts table matches Alertmanager's UI (`http://monitoring:9093`, with **Silenced** and **Inhibited** ticked), apart from the `Watchdog`. The metube test above shows `ServiceDown` there about 5½ minutes after the stop; a silence on it turns its state to `suppressed`.
 - Each disk-space bar is the colour its alert would be: compare with the thresholds above, or with the `DiskFull` test in [alerting.md](alerting.md#live-checks), whose throwaway file system shows up in **File systems**.

@@ -145,7 +145,7 @@
         "spec": {
           "id": 1,
           "title": "Now",
-          "description": "Last probe, every 30 s; ServiceDown alerts after 5 minutes of failures. Shows the state at the end of the selected time range.",
+          "description": "Last probe, every 30 s; ServiceDown alerts after 5 minutes of failures. Shows the state at the end of the selected time range. Click it to open the service's web UI, if it has one (over Tailscale).",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -164,7 +164,28 @@
                         "name": "prometheus"
                       },
                       "spec": {
-                        "expr": "probe_success{service=\"$service\"}",
+                        "expr": "probe_success{service=\"$service\", ui!=\"\"}",
+                        "legendFormat": "{{instance}}",
+                        "range": false,
+                        "instant": true
+                      }
+                    }
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "refId": "B",
+                    "hidden": false,
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "prometheus"
+                      },
+                      "spec": {
+                        "expr": "probe_success{service=\"$service\", ui=\"\"}",
                         "legendFormat": "{{instance}}",
                         "range": false,
                         "instant": true
@@ -235,7 +256,26 @@
                   ],
                   "noValue": "NO DATA"
                 },
-                "overrides": []
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byFrameRefID",
+                      "options": "A"
+                    },
+                    "properties": [
+                      {
+                        "id": "links",
+                        "value": [
+                          {
+                            "title": "Open ${__field.labels.service}",
+                            "url": "${__field.labels.ui:raw}",
+                            "targetBlank": true
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
               }
             }
           }
@@ -265,7 +305,7 @@
                         "name": "prometheus"
                       },
                       "spec": {
-                        "expr": "probe_success{service=\"$service\"}",
+                        "expr": "max by (instance) (probe_success{service=\"$service\"})",
                         "legendFormat": "{{instance}}",
                         "range": true,
                         "instant": false
@@ -368,7 +408,7 @@
                         "name": "prometheus"
                       },
                       "spec": {
-                        "expr": "probe_duration_seconds{service=\"$service\"}",
+                        "expr": "max by (instance) (probe_duration_seconds{service=\"$service\"})",
                         "legendFormat": "{{instance}}",
                         "range": true,
                         "instant": false
