@@ -89,7 +89,7 @@ services:
     container_name: qbittorrent
     labels:
       homelab.service: qbittorrent
-    image: lscr.io/linuxserver/qbittorrent:5.3.1@sha256:af8cc154ff9011302b023e3e9b62366e6c5abaadacb9cbb18b8c346a2802835e
+    image: lscr.io/linuxserver/qbittorrent:5.3.2@sha256:868760f6cfd3c2c5ecb759ddf95767f054cd2d04a4bae5bc5968274b171c6754
     restart: unless-stopped
     environment:
       <<: *lsio-env
